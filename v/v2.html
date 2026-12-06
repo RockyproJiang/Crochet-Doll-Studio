@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧶 钩针人偶装扮设计器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #fce4ec, #e8eaf6, #e0f2f1);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    color: #5d4037;
+    margin: 10px 0 20px;
+    font-size: 1.8em;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+  }
+  .main-container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 1200px;
+  }
+  .canvas-area {
+    background: #fff;
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+  }
+  canvas {
+    border-radius: 12px;
+    border: 2px dashed #ddd;
+    background: #fafafa;
+    cursor: default;
+  }
+  .btn-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    padding: 10px 24px;
+    border: none;
+    border-radius: 25px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    color: white;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+  .btn-export { background: linear-gradient(135deg, #66bb6a, #43a047); }
+  .btn-random { background: linear-gradient(135deg, #42a5f5, #1e88e5); }
+  .btn-reset { background: linear-gradient(135deg, #ef5350, #e53935); }
+
+  .controls-area {
+    background: #fff;
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    width: 380px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .controls-area::-webkit-scrollbar { width: 6px; }
+  .controls-area::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+  .section {
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #eee;
+  }
+  .section:last-child { border-bottom: none; }
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #5d4037;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .section-title .icon { font-size: 18px; }
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .option-btn {
+    padding: 6px 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 20px;
+    background: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: #555;
+  }
+  .option-btn:hover { border-color: #90caf9; background: #e3f2fd; }
+  .option-btn.active {
+    border-color: #42a5f5;
+    background: #42a5f5;
+    color: white;
+  }
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 6px 10px;
+    background: #f5f5f5;
+    border-radius: 10px;
+  }
+  .color-row label {
+    font-size: 13px;
+    color: #555;
+    flex: 1;
+    min-width: 70px;
+  }
+  .color-row input[type="color"] {
+    width: 36px; height: 36px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    padding: 0;
+  }
+  .color-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+  .color-row input[type="color"]::-webkit-color-swatch { border: 2px solid #ddd; border-radius: 50%; }
+  .size-hint {
+    font-size: 11px;
+    color: #999;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h1>🧶 钩针人偶装扮设计器</h1>
+
+<div class="main-container">
+  <div class="canvas-area">
+    <canvas id="dollCanvas" width="400" height="520"></canvas>
+    <div class="btn-group">
+      <button class="btn btn-export" onclick="exportImage()">💾 导出图片</button>
+      <button class="btn btn-random" onclick="randomize()">🎲 随机搭配</button>
+      <button class="btn btn-reset" onclick="resetAll()">🔄 重置</button>
+    </div>
+    <div class="size-hint">导出分辨率: 800×1040 px</div>
+  </div>
+
+  <div class="controls-area">
+    <!-- 服装 -->
+    <div class="section">
+      <div class="section-title"><span class="icon">👗</span> 服装款式</div>
+      <div class="options" id="outfitOptions"></div>
+    </div>
+    <!-- 发型 -->
+    <div class="section">
+      <div class="section-title"><span class="icon">💇</span> 发型</div>
+      <div class="options" id="hairOptions"></div>
+    </div>
+    <!-- 配饰 -->
+    <div class="section">
+      <div class="section-title"><span class="icon">🎩</span> 配饰/帽子</div>
+      <div class="options" id="accessoryOptions"></div>
+    </div>
+    <!-- 颜色调整 -->
+    <div class="section">
+      <div class="section-title"><span class="icon">🎨</span> 局部颜色调整</div>
+      <div id="colorOptions"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('dollCanvas');
+const ctx = canvas.getContext('2d');
+
+// 状态
+let state = {
+  outfit: 'dress_short',
+  hair: 'curly_short',
+  accessory: 'none',
+  colors: {
+    skin: '#FFF5EE',
+    hair: '#8B4513',
+    outfit: '#E53935',
+    outfit2: '#FFFFFF',
+    accessory: '#333333',
+    blush: '#FFB6C1',
+    eye: '#5D4037',
+    shoe: '#333333'
+  }
+};
+
+// 选项定义
+const outfits = [
+  { id: 'dress_short', name: '短裙' },
+  { id: 'dress_long', name: '长裙' },
+  { id: 'strap', name: '吊带' },
+  { id: 'pants', name: '裤子' },
+  { id: 'coat', name: '外套' }
+];
+
+const hairs = [
+  { id: 'curly_short', name: '短波浪卷' },
+  { id: 'long_straight', name: '长直发' },
+  { id: 'long_ponytail', name: '长马尾' },
+  { id: 'short_ponytail', name: '短马尾' },
+  { id: 'curly_long', name: '长波浪卷' },
+  { id: 'twin_tails', name: '长双马尾' }
+];
+
+const accessories = [
+  { id: 'none', name: '无' },
+  { id: 'tall_hat', name: '长筒帽' },
+  { id: 'straw_hat', name: '草帽' },
+  { id: 'art_hat', name: '艺术帽' },
+  { id: 'beret', name: '贝雷帽' },
+  { id: 'ribbon', name: '蝴蝶结' },
+  { id: 'crown', name: '小皇冠' }
+];
+
+const colorItems = [
+  { key: 'skin', name: '肤色', default: '#FFF5EE' },
+  { key: 'hair', name: '发色', default: '#8B4513' },
+  { key: 'outfit', name: '服装主色', default: '#E53935' },
+  { key: 'outfit2', name: '服装副色', default: '#FFFFFF' },
+  { key: 'accessory', name: '配饰颜色', default: '#333333' },
+  { key: 'blush', name: '腮红色', default: '#FFB6C1' },
+  { key: 'eye', name: '眼睛颜色', default: '#5D4037' },
+  { key: 'shoe', name: '鞋子颜色', default: '#333333' }
+];
+
+// 初始化UI
+function initUI() {
+  renderOptions('outfitOptions', outfits, 'outfit');
+  renderOptions('hairOptions', hairs, 'hair');
+  renderOptions('accessoryOptions', accessories, 'accessory');
+  renderColors();
+}
+
+function renderOptions(containerId, items, stateKey) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  items.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn' + (state[stateKey] === item.id ? ' active' : '');
+    btn.textContent = item.name;
+    btn.onclick = () => {
+      state[stateKey] = item.id;
+      updateActiveButtons(containerId, btn);
+      draw();
+    };
+    container.appendChild(btn);
+  });
+}
+
+function renderColors() {
+  const container = document.getElementById('colorOptions');
+  container.innerHTML = '';
+  colorItems.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'color-row';
+    const label = document.createElement('label');
+    label.textContent = item.name;
+    const input = document.createElement('input');
+    input.type = 'color';
+    input.value = state.colors[item.key];
+    input.addEventListener('input', (e) => {
+      state.colors[item.key] = e.target.value;
+      draw();
+    });
+    row.appendChild(label);
+    row.appendChild(input);
+    container.appendChild(row);
+  });
+}
+
+function updateActiveButtons(containerId, activeBtn) {
+  document.querySelectorAll(`#${containerId} .option-btn`).forEach(b => b.classList.remove('active'));
+  activeBtn.classList.add('active');
+}
+
+// ===== 绘制函数 =====
+function draw() {
+  ctx.clearRect(0, 0, 400, 520);
+  // 背景
+  ctx.fillStyle = '#fafafa';
+  ctx.fillRect(0, 0, 400, 520);
+
+  const cx = 200;
+  const c = state.colors;
+
+  // 画阴影
+  ctx.fillStyle = 'rgba(0,0,0,0.06)';
+  ctx.beginPath();
+  ctx.ellipse(cx, 470, 60, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 画腿和鞋
+  drawLegs(cx, c);
+
+  // 画身体/服装
+  drawOutfit(cx, c);
+
+  // 画手臂
+  drawArms(cx, c);
+
+  // 画头发后层
+  drawHairBack(cx, c);
+
+  // 画头
+  drawHead(cx, c);
+
+  // 画头发前层
+  drawHairFront(cx, c);
+
+  // 画配饰
+  drawAccessory(cx, c);
+}
+
+function drawHead(cx, c) {
+  const headY = 195;
+  // 头
+  ctx.fillStyle = c.skin;
+  ctx.beginPath();
+  ctx.ellipse(cx, headY, 62, 68, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // 头轮廓描边
+  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // 眼睛
+  const eyeY = headY - 2;
+  ctx.fillStyle = c.eye;
+  // 左眼
+  ctx.beginPath();
+  ctx.ellipse(cx - 18, eyeY, 4, 6, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  // 右眼
+  ctx.beginPath();
+  ctx.ellipse(cx + 18, eyeY, 4, 6, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 腮红
+  ctx.fillStyle = c.blush;
+  ctx.globalAlpha = 0.4;
+  ctx.beginPath();
+  ctx.ellipse(cx - 28, eyeY + 12, 12, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx + 28, eyeY + 12, 12, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // 嘴巴
+  ctx.strokeStyle = '#d4707a';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, headY + 14, 6, 0.1, Math.PI - 0.1);
+  ctx.stroke();
+
+  // 鼻子
+  ctx.fillStyle = c.blush;
+  ctx.globalAlpha = 0.3;
+  ctx.beginPath();
+  ctx.ellipse(cx, headY + 6, 3, 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawHairBack(cx, c) {
+  const headY = 195;
+  ctx.fillStyle = c.hair;
+
+  switch(state.hair) {
+    case 'long_straight':
+      // 后面的长直发
+      roundRect(ctx, cx - 68, headY - 30, 136, 220, 20);
+      ctx.fill();
+      // 发丝纹理
+      drawHairStrands(cx, headY, 65, 200, false);
+      break;
+    case 'long_ponytail':
+      // 马尾
+      ctx.beginPath();
+      ctx.ellipse(cx + 5, headY + 60, 40, 130, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'curly_long':
+      roundRect(ctx, cx - 72, headY - 30, 144, 230, 25);
+      ctx.fill();
+      // 波浪纹理
+      for(let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(cx - 30 + i * 15, headY + 80 + i * 20, 20, 0, Math.PI);
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        ctx.fill();
+      }
+      break;
+    case 'twin_tails':
+      // 左马尾
+      ctx.beginPath();
+      ctx.ellipse(cx - 60, headY + 80, 30, 100, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // 右马尾
+      ctx.beginPath();
+      ctx.ellipse(cx + 60, headY + 80, 30, 100, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+  }
+}
+
+function drawHairFront(cx, c) {
+  const headY = 195;
+  ctx.fillStyle = c.hair;
+
+  switch(state.hair) {
+    case 'curly_short':
+      // 短波浪卷 - 刘海
+      drawBangs(cx, headY, 55, true);
+      // 两侧卷发
+      drawCurls(cx - 60, headY - 10, 5, 14);
+      drawCurls(cx + 60, headY - 10, 5, 14, true);
+      break;
+    case 'long_straight':
+      drawBangs(cx, headY, 58, false);
+      // 两侧长发
+      ctx.beginPath();
+      ctx.ellipse(cx - 58, headY + 20, 16, 80, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + 58, headY + 20, 16, 80, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'long_ponytail':
+      drawBangs(cx, headY, 55, false);
+      // 额前碎发
+      ctx.beginPath();
+      ctx.ellipse(cx - 40, headY - 5, 10, 25, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + 40, headY - 5, 10, 25, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'short_ponytail':
+      drawBangs(cx, headY, 55, true);
+      drawCurls(cx - 55, headY - 5, 4, 10);
+      drawCurls(cx + 55, headY - 5, 4, 10, true);
+      break;
+    case 'curly_long':
+      drawBangs(cx, headY, 58, true);
+      // 两侧卷发
+      for(let side of [-1, 1]) {
+        const sx = cx + side * 60;
+        for(let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.arc(sx, headY + 10 + i * 25, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    case 'twin_tails':
+      drawBangs(cx, headY, 55, true);
+      // 两侧卷曲
+      for(let side of [-1, 1]) {
+        const sx = cx + side * 55;
+        for(let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(sx + side * 8, headY - 5 + i * 18, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+  }
+}
+
+function drawBangs(cx, headY, width, curly) {
+  ctx.fillStyle = state.colors.hair;
+  if(curly) {
+    for(let i = 0; i < 7; i++) {
+      const x = cx - width + (i * width * 2 / 6);
+      const r = width / 6 + 3;
+      ctx.beginPath();
+      ctx.arc(x, headY - 48 + Math.sin(i * 1.2) * 5, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(cx, headY - 48, width, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 刘海发丝
+    for(let i = 0; i < 5; i++) {
+      const x = cx - 30 + i * 15;
+      ctx.beginPath();
+      ctx.moveTo(x, headY - 48);
+      ctx.lineTo(x - 3, headY - 25);
+      ctx.lineTo(x + 3, headY - 25);
+      ctx.fill();
+    }
+  }
+}
+
+function drawCurls(x, y, count, radius, flip) {
+  const dir = flip ? -1 : 1;
+  for(let i = 0; i < count; i++) {
+    ctx.beginPath();
+    ctx.arc(x + dir * i * 4, y + i * radius * 1.2, radius + 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawHairStrands(cx, headY, halfW, length, curly) {
+  ctx.strokeStyle = 'rgba(0,0,0,0.04)';
+  ctx.lineWidth = 1;
+  for(let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 15, headY - 20);
+    ctx.lineTo(cx + i * 15 + (curly ? Math.sin(i)*10 : 0), headY + length);
+    ctx.stroke();
+  }
+}
+
+function drawLegs(cx, c) {
+  // 左腿
+  ctx.fillStyle = c.skin;
+  roundRect(ctx, cx - 22, 370, 18, 60, 8);
+  ctx.fill();
+  // 右腿
+  roundRect(ctx, cx + 4, 370, 18, 60, 8);
+  ctx.fill();
+
+  // 鞋子
+  ctx.fillStyle = c.shoe;
+  // 左鞋
+  ctx.beginPath();
+  ctx.ellipse(cx - 13, 435, 14, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // 右鞋
+  ctx.beginPath();
+  ctx.ellipse(cx + 13, 435, 14, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawArms(cx, c) {
+  ctx.fillStyle = c.skin;
+  // 左臂
+  ctx.beginPath();
+  ctx.ellipse(cx - 58, 330, 13, 30, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // 右臂
+  ctx.beginPath();
+  ctx.ellipse(cx + 58, 330, 13, 30, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 手
+  ctx.beginPath();
+  ctx.arc(cx - 62, 355, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx + 62, 355, 9, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawOutfit(cx, c) {
+  const topY = 260;
+  const bodyW = 48;
+
+  ctx.fillStyle = c.outfit;
+
+  switch(state.outfit) {
+    case 'dress_short':
+      // 上衣
+      roundRect(ctx, cx - bodyW, topY, bodyW * 2, 55, 10);
+      ctx.fill();
+      // 领口
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.ellipse(cx, topY + 2, 20, 8, 0, 0, Math.PI);
+      ctx.fill();
+      // 短裙
+      ctx.fillStyle = c.outfit;
+      ctx.beginPath();
+      ctx.moveTo(cx - bodyW - 5, topY + 50);
+      ctx.lineTo(cx + bodyW + 5, topY + 50);
+      ctx.lineTo(cx + bodyW + 20, topY + 120);
+      ctx.quadraticCurveTo(cx, topY + 135, cx - bodyW - 20, topY + 120);
+      ctx.closePath();
+      ctx.fill();
+      // 裙摆装饰
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.moveTo(cx - bodyW - 15, topY + 105);
+      ctx.lineTo(cx + bodyW + 15, topY + 105);
+      ctx.lineTo(cx + bodyW + 20, topY + 120);
+      ctx.quadraticCurveTo(cx, topY + 135, cx - bodyW - 20, topY + 120);
+      ctx.closePath();
+      ctx.fill();
+      break;
+
+    case 'dress_long':
+      // 上衣
+      roundRect(ctx, cx - bodyW, topY, bodyW * 2, 55, 10);
+      ctx.fill();
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.ellipse(cx, topY + 2, 18, 7, 0, 0, Math.PI);
+      ctx.fill();
+      // 长裙
+      ctx.fillStyle = c.outfit;
+      ctx.beginPath();
+      ctx.moveTo(cx - bodyW - 5, topY + 50);
+      ctx.lineTo(cx + bodyW + 5, topY + 50);
+      ctx.lineTo(cx + bodyW + 15, topY + 170);
+      ctx.quadraticCurveTo(cx, topY + 185, cx - bodyW - 15, topY + 170);
+      ctx.closePath();
+      ctx.fill();
+      // 裙摆褶边
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      for(let i = 0; i < 8; i++) {
+        const px = cx - bodyW - 15 + (i * (bodyW + 15) * 2 / 7);
+        const py = topY + 160 + Math.sin(i * Math.PI) * 8;
+        if(i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.lineTo(cx + bodyW + 15, topY + 175);
+      ctx.quadraticCurveTo(cx, topY + 190, cx - bodyW - 15, topY + 175);
+      ctx.closePath();
+      ctx.fill();
+      break;
+
+    case 'strap':
+      // 吊带
+      ctx.strokeStyle = c.outfit;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      // 左肩带
+      ctx.beginPath();
+      ctx.moveTo(cx - 20, topY + 5);
+      ctx.lineTo(cx - 30, topY - 15);
+      ctx.stroke();
+      // 右肩带
+      ctx.beginPath();
+      ctx.moveTo(cx + 20, topY + 5);
+      ctx.lineTo(cx + 30, topY - 15);
+      ctx.stroke();
+      // 上衣身
+      ctx.fillStyle = c.outfit;
+      roundRect(ctx, cx - bodyW, topY, bodyW * 2, 50, 8);
+      ctx.fill();
+      // 吊带蝴蝶结
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.ellipse(cx, topY + 5, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 短裤
+      ctx.fillStyle = c.outfit2;
+      roundRect(ctx, cx - bodyW + 5, topY + 48, (bodyW - 5) * 2, 35, 8);
+      ctx.fill();
+      break;
+
+    case 'pants':
+      // 上衣
+      ctx.fillStyle = c.outfit;
+      roundRect(ctx, cx - bodyW, topY, bodyW * 2, 55, 10);
+      ctx.fill();
+      // 袖子
+      ctx.beginPath();
+      ctx.ellipse(cx - bodyW - 10, topY + 25, 15, 12, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + bodyW + 10, topY + 25, 15, 12, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      // 领口
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.ellipse(cx, topY + 2, 16, 7, 0, 0, Math.PI);
+      ctx.fill();
+      // 裤子
+      ctx.fillStyle = c.outfit2;
+      // 裤腰
+      roundRect(ctx, cx - bodyW, topY + 50, bodyW * 2, 20, 5);
+      ctx.fill();
+      // 左裤腿
+      roundRect(ctx, cx - bodyW + 2, topY + 65, 20, 55, 8);
+      ctx.fill();
+      // 右裤腿
+      roundRect(ctx, cx + bodyW - 22, topY + 65, 20, 55, 8);
+      ctx.fill();
+      break;
+
+    case 'coat':
+      // 内搭
+      ctx.fillStyle = c.outfit2;
+      roundRect(ctx, cx - bodyW + 5, topY, (bodyW - 5) * 2, 60, 8);
+      ctx.fill();
+      // 外套
+      ctx.fillStyle = c.outfit;
+      // 左外套
+      roundRect(ctx, cx - bodyW - 10, topY - 5, bodyW + 5, 100, 10);
+      ctx.fill();
+      // 右外套
+      roundRect(ctx, cx + 5, topY - 5, bodyW + 5, 100, 10);
+      ctx.fill();
+      // 领子
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, topY - 5);
+      ctx.lineTo(cx - 5, topY + 25);
+      ctx.lineTo(cx + 5, topY + 25);
+      ctx.lineTo(cx + 15, topY - 5);
+      ctx.closePath();
+      ctx.fill();
+      // 纽扣
+      ctx.fillStyle = c.outfit2;
+      for(let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, topY + 20 + i * 25, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+  }
+}
+
+function drawAccessory(cx, c) {
+  const headY = 195;
+  ctx.fillStyle = c.accessory;
+
+  switch(state.accessory) {
+    case 'tall_hat':
+      // 长筒帽 (witch hat style)
+      ctx.fillStyle = c.accessory;
+      // 帽檐
+      ctx.beginPath();
+      ctx.ellipse(cx, headY - 60, 75, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 帽身
+      ctx.beginPath();
+      ctx.moveTo(cx - 30, headY - 60);
+      ctx.lineTo(cx - 5, headY - 150);
+      ctx.lineTo(cx + 5, headY - 150);
+      ctx.lineTo(cx + 30, headY - 60);
+      ctx.closePath();
+      ctx.fill();
+      // 帽带
+      ctx.fillStyle = c.outfit;
+      roundRect(ctx, cx - 30, headY - 75, 60, 10, 3);
+      ctx.fill();
+      // 星星装饰
+      drawStar(cx, headY - 130, 8, 5, c.outfit2);
+      break;
+
+    case 'straw_hat':
+      // 草帽
+      ctx.fillStyle = c.accessory;
+      // 帽檐
+      ctx.beginPath();
+      ctx.ellipse(cx, headY - 62, 80, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 帽顶
+      ctx.beginPath();
+      ctx.ellipse(cx, headY - 70, 38, 25, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      // 帽带
+      ctx.strokeStyle = c.outfit;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(cx, headY - 62, 40, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // 编织纹理
+      ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+      ctx.lineWidth = 0.8;
+      for(let i = 0; i < 6; i++) {
+        const angle = -Math.PI/2 + (i - 2.5) * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(angle) * 10, headY - 62 + Math.sin(angle) * 4);
+        ctx.lineTo(cx + Math.cos(angle) * 75, headY - 62 + Math.sin(angle) * 16);
+        ctx.stroke();
+      }
+      break;
+
+    case 'art_hat':
+      // 贝雷帽/艺术帽
+      ctx.fillStyle = c.accessory;
+      ctx.beginPath();
+      ctx.ellipse(cx + 10, headY - 65, 55, 22, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // 顶部凸起
+      ctx.beginPath();
+      ctx.ellipse(cx + 15, headY - 72, 30, 18, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // 小绒球
+      ctx.fillStyle = c.outfit;
+      ctx.beginPath();
+      ctx.arc(cx + 35, headY - 78, 7, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+
+    case 'beret':
+      // 贝雷帽
+      ctx.fillStyle = c.accessory;
+      ctx.beginPath();
+      ctx.ellipse(cx - 5, headY - 68, 50, 18, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx - 10, headY - 72, 28, 15, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // 小装饰
+      ctx.fillStyle = c.outfit;
+      ctx.beginPath();
+      ctx.arc(cx - 30, headY - 68, 5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+
+    case 'ribbon':
+      // 大蝴蝶结
+      ctx.fillStyle = c.accessory;
+      // 左瓣
+      ctx.beginPath();
+      ctx.ellipse(cx - 22, headY - 68, 20, 14, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      // 右瓣
+      ctx.beginPath();
+      ctx.ellipse(cx + 22, headY - 68, 20, 14, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      // 中心
+      ctx.fillStyle = c.outfit;
+      ctx.beginPath();
+      ctx.arc(cx, headY - 68, 7, 0, Math.PI * 2);
+      ctx.fill();
+      // 飘带
+      ctx.fillStyle = c.accessory;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, headY - 62);
+      ctx.lineTo(cx - 15, headY - 40);
+      ctx.lineTo(cx - 2, headY - 58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 5, headY - 62);
+      ctx.lineTo(cx + 15, headY - 40);
+      ctx.lineTo(cx + 2, headY - 58);
+      ctx.closePath();
+      ctx.fill();
+      break;
+
+    case 'crown':
+      // 小皇冠
+      ctx.fillStyle = c.accessory;
+      ctx.beginPath();
+      ctx.moveTo(cx - 30, headY - 55);
+      ctx.lineTo(cx - 30, headY - 80);
+      ctx.lineTo(cx - 15, headY - 68);
+      ctx.lineTo(cx, headY - 90);
+      ctx.lineTo(cx + 15, headY - 68);
+      ctx.lineTo(cx + 30, headY - 80);
+      ctx.lineTo(cx + 30, headY - 55);
+      ctx.closePath();
+      ctx.fill();
+      // 宝石
+      ctx.fillStyle = c.outfit;
+      ctx.beginPath();
+      ctx.arc(cx, headY - 78, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = c.outfit2;
+      ctx.beginPath();
+      ctx.arc(cx - 15, headY - 70, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + 15, headY - 70, 3, 0, Math.PI * 2);
+      ctx.fill();
+      // 皇冠底部边
+      ctx.fillStyle = c.outfit;
+      roundRect(ctx, cx - 32, headY - 58, 64, 6, 2);
+      ctx.fill();
+      break;
+  }
+}
+
+// 工具函数
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawStar(cx, cy, outerR, innerR, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for(let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI / 5) - Math.PI / 2;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if(i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+// 功能函数
+function exportImage() {
+  // 创建一个高分辨率的canvas
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = 800;
+  exportCanvas.height = 1040;
+  const ectx = exportCanvas.getContext('2d');
+
+  // 白色背景
+  ectx.fillStyle = '#ffffff';
+  ectx.fillRect(0, 0, 800, 1040);
+
+  // 绘制装饰背景
+  ectx.fillStyle = '#fef9f0';
+  ectx.fillRect(20, 20, 760, 1000);
+  ectx.strokeStyle = '#e8ddd0';
+  ectx.lineWidth = 3;
+  ectx.strokeRect(20, 20, 760, 1000);
+
+  // 缩放绘制
+  ectx.scale(2, 2);
+  ectx.drawImage(canvas, 0, 0);
+
+  // 添加文字
+  ectx.setTransform(1, 0, 0, 1, 0, 0);
+  ectx.fillStyle = '#8d6e63';
+  ectx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+  ectx.textAlign = 'center';
+  ectx.fillText('🧶 钩针人偶设计', 400, 60);
+  ectx.font = '14px "Microsoft YaHei", sans-serif';
+  ectx.fillStyle = '#bcaaa4';
+  ectx.fillText('Outfit: ' + getOutfitName() + ' | Hair: ' + getHairName() + ' | Accessory: ' + getAccessoryName(), 400, 1000);
+
+  // 导出
+  const link = document.createElement('a');
+  link.download = `doll_${Date.now()}.png`;
+  link.href = exportCanvas.toDataURL('image/png');
+  link.click();
+}
+
+function getOutfitName() { return outfits.find(o => o.id === state.outfit)?.name || ''; }
+function getHairName() { return hairs.find(h => h.id === state.hair)?.name || ''; }
+function getAccessoryName() { return accessories.find(a => a.id === state.accessory)?.name || ''; }
+
+function randomize() {
+  state.outfit = outfits[Math.floor(Math.random() * outfits.length)].id;
+  state.hair = hairs[Math.floor(Math.random() * hairs.length)].id;
+  state.accessory = accessories[Math.floor(Math.random() * accessories.length)].id;
+
+  // 随机颜色
+  const randomColor = () => '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+  const skinTones = ['#FFF5EE', '#FFE4C4', '#FFDAB9', '#FFECD2', '#F5DEB3'];
+  state.colors.skin = skinTones[Math.floor(Math.random() * skinTones.length)];
+  state.colors.hair = ['#8B4513', '#D2691E', '#FFD700', '#2C1810', '#E8A87C', '#C0392B', '#8E44AD', '#2980B9', '#F8B4D9', '#A8E6CF'][Math.floor(Math.random() * 10)];
+  state.colors.outfit = randomColor();
+  state.colors.outfit2 = randomColor();
+  state.colors.accessory = randomColor();
+
+  // 更新UI
+  updateUIFromState();
+  draw();
+}
+
+function resetAll() {
+  state = {
+    outfit: 'dress_short',
+    hair: 'curly_short',
+    accessory: 'none',
+    colors: Object.fromEntries(colorItems.map(i => [i.key, i.default]))
+  };
+  updateUIFromState();
+  draw();
+}
+
+function updateUIFromState() {
+  renderOptions('outfitOptions', outfits, 'outfit');
+  renderOptions('hairOptions', hairs, 'hair');
+  renderOptions('accessoryOptions', accessories, 'accessory');
+  renderColors();
+}
+
+// 启动
+initUI();
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,3187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>钩织小人偶工坊 · Crochet Doll Studio</title>
+<style>
+  * { box-sizing: border-box; }
+
+  :root {
+    --bg: #f3f1ec;
+    --panel: #ffffff;
+    --ink: #2f2a26;
+    --ink-soft: #7d746c;
+    --line: #e6e0d8;
+    --line-strong: #d3cabf;
+    --accent: #d4785c;
+    --accent-soft: #fdf0ea;
+    --shadow: 0 1px 2px rgba(60,48,38,.05), 0 12px 32px -12px rgba(60,48,38,.22);
+  }
+
+  /* 底衬色与渐变末端一致，页面再长也不会露出异色边缘 */
+  html { background: #f2efe8; }
+
+  body {
+    margin: 0;
+    /* 背景分两层，都用固定的视口尺寸，所以页面再长也不会重复拼接：
+       ① 竖向渐变：给出整体由亮到暖的光线走向；
+       ② 一个极淡的斜向渐变：让左上偏暖、右下偏冷，页面不再"一条直线到底"。
+       原来的两个 radial-gradient 各自在 42% / 46% 处淡出，页面一高就出现
+       一块块明暗拼接 —— 那是被修掉的问题，这里改成可持续铺展的方案。 */
+    background-color: #f7f3ec;
+    background-image:
+      /* ① 固定尺寸的柔光斑：左上暖、右下冷，给画面一点"光感" */
+      radial-gradient(58vmax 48vmax at 14% 6%,  rgba(255,252,246,0.95) 0%, rgba(255,252,246,0) 62%),
+      radial-gradient(52vmax 44vmax at 88% 96%, rgba(226,233,236,0.60) 0%, rgba(226,233,236,0) 64%),
+      /* ② 极淡的斜向冷暖过渡 */
+      linear-gradient(107deg, rgba(255,249,240,0.55) 0%, rgba(246,242,235,0) 46%, rgba(232,236,239,0.42) 100%),
+      /* ③ 竖向光线走向 */
+      linear-gradient(180deg, #fefcf9 0%, #f8f4ed 44%, #f1eee7 100%);
+    background-attachment: fixed, fixed, fixed, fixed;
+    /* 前两层锁定视口尺寸（不是百分比），所以页面再长也不会重复出现"明暗分界" */
+    background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    background-repeat: no-repeat;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------------- 布局 ---------------- */
+  .app {
+    display: grid;
+    grid-template-columns: minmax(340px, 420px) minmax(380px, 1fr);
+    gap: 22px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px;
+    align-items: start;
+  }
+
+  .stage-col {
+    position: sticky;
+    top: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .stage {
+    background:
+      linear-gradient(180deg, #ffffff 0%, #fdfbf8 100%);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .stage-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 4px;
+  }
+
+  .stage-title {
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: .04em;
+  }
+  .stage-title span {
+    font-weight: 400;
+    color: var(--ink-soft);
+    letter-spacing: .02em;
+    margin-left: 6px;
+    font-size: 12px;
+  }
+
+  .stage-note {
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #pad {
+    display: block;
+    width: 100%;
+    max-width: 306px;
+    margin: 0 auto;
+    /* 画布改高后必须同步这个比例，否则预览框会把人偶压扁 */
+    aspect-ratio: 390 / 660;
+    border-radius: 16px;
+    touch-action: none;
+    cursor: default;
+  }
+
+  .stage-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 4px 2px;
+  }
+
+  /* ---------------- 控件面板 ---------------- */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 40px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(60,48,38,.04);
+    padding: 14px 15px 15px;
+  }
+
+  .card > h2 {
+    margin: 0 0 11px;
+    font-size: 12.5px;
+    font-weight: 650;
+    letter-spacing: .05em;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card > h2::before {
+    content: "";
+    width: 3px;
+    height: 13px;
+    border-radius: 2px;
+    background: var(--accent);
+    flex: none;
+  }
+  .card > h2 em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--ink-soft);
+    letter-spacing: 0;
+    margin-left: auto;
+  }
+
+  /* ---------------- 选项网格 ---------------- */
+  .opts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+  }
+
+  .opt {
+    appearance: none;
+    border: 1.5px solid var(--line);
+    background: #fdfcfb;
+    border-radius: 11px;
+    padding: 6px 4px 5px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font: inherit;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--ink-soft);
+    text-align: center;
+    transition: border-color .16s, background .16s, color .16s, transform .16s;
+  }
+  .opt canvas {
+    display: block;
+    width: 40px;
+    height: 54px;
+    border-radius: 7px;
+    background: #fff;
+    pointer-events: none;
+  }
+  .opt:hover { border-color: var(--line-strong); background: #fff; color: var(--ink); }
+  .opt:active { transform: translateY(1px); }
+  .opt[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: #a8523a;
+    font-weight: 600;
+  }
+  .opt[aria-pressed="true"] canvas { background: #fffdfb; }
+
+  .opt.wide { grid-column: span 2; }
+  .opt.plain { padding: 9px 6px; }
+
+  /* ---------------- 开关 ---------------- */
+  .toggles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 8px;
+  }
+  .tog {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    border: 1.5px solid var(--line);
+    border-radius: 11px;
+    background: #fdfcfb;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color .16s, background .16s;
+  }
+  .tog:hover { border-color: var(--line-strong); }
+  .tog input { position: absolute; opacity: 0; pointer-events: none; }
+  .tog .box {
+    width: 17px; height: 17px; flex: none;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 5px;
+    background: #fff;
+    position: relative;
+    transition: background .16s, border-color .16s;
+  }
+  .tog .box::after {
+    content: "";
+    position: absolute;
+    left: 5px; top: 1.5px;
+    width: 5px; height: 9px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) scale(.4);
+    opacity: 0;
+    transition: opacity .14s, transform .14s;
+  }
+  .tog input:checked ~ .box { background: var(--accent); border-color: var(--accent); }
+  .tog input:checked ~ .box::after { opacity: 1; transform: rotate(45deg) scale(1); }
+  .tog input:checked ~ .tog-label { color: var(--ink); font-weight: 600; }
+  .tog input:focus-visible ~ .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tog-label { font-size: 11.5px; color: var(--ink-soft); }
+
+  /* ---------------- 颜色 ---------------- */
+  .colors {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    gap: 7px;
+  }
+  .swatch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 9px 6px 7px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: #fdfcfb;
+    cursor: pointer;
+    transition: border-color .16s, background .16s;
+  }
+  .swatch:hover { border-color: var(--line-strong); background: #fff; }
+  .swatch input[type="color"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 26px; height: 26px;
+    flex: none;
+    padding: 0;
+    border: 1px solid rgba(0,0,0,.12);
+    border-radius: 8px;
+    background: none;
+    cursor: pointer;
+  }
+  .swatch input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .swatch input[type="color"]::-webkit-color-swatch { border: none; border-radius: 7px; }
+  .swatch input[type="color"]::-moz-color-swatch { border: none; border-radius: 7px; }
+  .swatch .meta { min-width: 0; display: flex; flex-direction: column; }
+  .swatch .nm { font-size: 11.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .swatch .hx {
+    font-size: 10px; color: var(--ink-soft);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-transform: uppercase; letter-spacing: .02em;
+  }
+
+  /* ---------------- 按钮 ---------------- */
+  .btn {
+    appearance: none;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 10px 15px;
+    border-radius: 11px;
+    border: 1.5px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color .16s, background .16s, transform .16s, box-shadow .16s;
+  }
+  .btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+    flex: 1 1 160px;
+  }
+  .btn.primary:hover { background: #443c35; border-color: #443c35; }
+  .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink-soft); }
+  .btn[disabled] { opacity: .5; cursor: progress; }
+  .btn:focus-visible, .opt:focus-visible, .tog:focus-visible, .swatch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .hint {
+    margin: 10px 0 0;
+    font-size: 11px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+  }
+  .hint b { color: var(--ink); font-weight: 600; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translate(-50%, 14px);
+    background: var(--ink);
+    color: #fff;
+    font-size: 12.5px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    box-shadow: 0 10px 28px -8px rgba(47,42,38,.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s, transform .22s;
+    z-index: 50;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 自检报错面板：平时不存在，只有真出错才出现 */
+  .diag {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    max-width: 460px;
+    max-height: 46vh;
+    overflow: auto;
+    background: #fff5f3;
+    border: 1.5px solid #e0603f;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 32px -10px rgba(120,40,20,.4);
+    font-size: 12px;
+    line-height: 1.6;
+    color: #6b2a17;
+    cursor: pointer;
+    z-index: 60;
+  }
+  .diag h3 { margin: 0 0 6px; font-size: 13px; color: #b83a1a; }
+  .diag p { margin: 0 0 8px; color: #8a4a33; }
+  .diag ul { margin: 0; padding-left: 18px; }
+  .diag li { margin-bottom: 3px; word-break: break-word; }
+  .diag code { font-size: 11px; word-break: break-all; }
+
+  .site-foot {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 6px 22px 34px;
+    text-align: center;
+    font-size: 11.5px;
+    letter-spacing: .08em;
+    color: #a89f95;
+  }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; padding: 14px; gap: 16px; }
+    .stage-col { position: static; }
+    #pad { max-width: 264px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ================= 画布 ================= -->
+  <div class="stage-col">
+    <div class="stage">
+      <div class="stage-head">
+        <div class="stage-title">预览<span>画布 390 × 660 · 导出 1560 × 2640</span></div>
+        <div class="stage-note" id="fps"></div>
+      </div>
+      <canvas id="pad" width="390" height="660" aria-label="人偶预览"></canvas>
+      <div class="stage-foot">
+        <label class="tog" style="flex:1 1 130px">
+          <input type="checkbox" id="t-transparent">
+          <span class="box"></span><span class="tog-label">导出透明背景</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 控件 ================= -->
+  <div class="panel">
+
+    <div class="card">
+      <h2>配色速选<em>先定基调，再逐项微调</em></h2>
+      <div class="opts" id="g-preset"></div>
+      <p class="hint">点一下套用四张参考图的配色，之后仍可用下方取色器自由改。</p>
+    </div>
+
+    <div class="card">
+      <h2>发型<em>含刘海 / 侧发 / 后发三层</em></h2>
+      <div class="opts" id="g-hair"></div>
+    </div>
+
+    <div class="card">
+      <h2>头部装饰</h2>
+      <div class="opts" id="g-hat"></div>
+    </div>
+
+    <div class="card">
+      <h2>上衣<em>内搭层，可与背带叠加</em></h2>
+      <div class="opts" id="g-top"></div>
+    </div>
+
+    <div class="card">
+      <h2>下装<em>选连身裙会自动隐藏上衣</em></h2>
+      <div class="opts" id="g-bottom"></div>
+    </div>
+
+    <div class="card">
+      <h2>附加元素</h2>
+      <div class="toggles" id="g-extra"></div>
+      <p class="hint">
+        <b>背带</b>可以叠在任意上衣外面；<b>泡泡袖</b>只在选了「泡泡袖上衣」时才长出来；
+        <b>围裙</b>与<b>小鞋子</b>随时可加。
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>精准配色<em>10 个独立色槽</em></h2>
+      <div class="colors" id="g-color"></div>
+      <p class="hint">
+        花边色同时作用于<b>帽檐卷边、领口、袖口、衣摆、裙摆、鞋口</b>；
+        下装色同时作用于<b>背带与鞋子</b>，改一处即整体统一。
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>导出</h2>
+      <div class="toggles" style="margin-bottom:10px">
+        <label class="tog">
+          <input type="checkbox" id="t-printparams">
+          <span class="box"></span><span class="tog-label">打印参数</span>
+        </label>
+      </div>
+      <div style="display:flex;gap:9px;flex-wrap:wrap">
+        <button class="btn primary" id="b-export">保存 PNG（4× 高清）</button>
+        <button class="btn" id="b-random">随机搭配</button>
+        <button class="btn ghost" id="b-reset">恢复初始</button>
+      </div>
+      <p class="hint" id="export-hint">导出为 <b>1560 × 2640</b> PNG，完全本地绘制，无需联网。</p>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<p class="site-foot">作者：Rocky</p>
+
+<script>
+"use strict";
+(function () {
+
+/* ==========================================================================
+   0. 几何常量 —— 所有绘制坐标的唯一来源
+   --------------------------------------------------------------------------
+   用户手绘标注的结构：一个大圆 = 头，一个圆角桶 = 身体，
+   左右两个球 = 手（贴在身体两侧），下缘两个球 = 脚。
+   **没有胳膊、没有腿。四个球就是手和脚。**
+
+   Q 版比例：头直径 176、身体高 118 —— 身体约 0.67 个头高，
+   大头、圆肚子、短四肢，两个脚球明确露在身体下缘外面。
+   ========================================================================== */
+
+const W = 390;                    // 逻辑画布宽
+const FIG_H = 520;                // 小人本身的画面高度（= 原来的画布高）
+const PAD_H = 140;                // 勾选"打印参数"时底部额外留出的横带高度
+/* H 与 FIG_DY 是动态的：不打印参数时 H = 520、FIG_DY = 0（完全回到原来的画布）；
+   勾选后 H = 660、FIG_DY = -55，把小人和阴影整体上移，底部腾出参数横带。 */
+let H = FIG_H;
+let FIG_DY = 0;
+
+function layoutCanvas() {
+  const withParams = !!state.extra.printParams;
+  H = withParams ? FIG_H + PAD_H : FIG_H;
+  /* 不打印参数：整体下移 57px，让[帽子顶 ~ 阴影底]这段内容在 520 里上下居中，
+     同时保证戴任何帽子都不会顶出画布上边缘。
+     打印参数：不动（FIG_DY = 0），底部 520~660 正好留给参数横带。 */
+  FIG_DY = withParams ? 0 : 57;
+}
+const CX = 195;                   // 中轴
+
+const HEAD  = { cx: CX, cy: 162, rx: 88, ry: 88 };          // 头：大圆脸（底边 250，半径 88）
+const TORSO = { x: 130, y: 246, w: 130, h: 110, r: 42 };    // 身体：圆桶（底边 356），宽 = 头的 0.74 倍
+/* 桶顶 246 比头底 250 高 4px，头压进桶顶盖住接缝 —— 头身**直接对接**。 */
+
+/* 四个球半径全部 27（直径 54 = 头直径 176 的 0.31）。
+
+   手：球心 (260, 268) / (130, 268)，dx = 65，半径 27。
+   · 贴桶：手内缘 233 / 187，桶在 y=268 处的边缘 ≈256 / 134
+     → 手压在桶的两侧，手的内侧与桶身重叠约 23px，看起来是"长在桶上"的。
+   · 与头：球顶落在头最宽处的轮廓之内，所以手球的上缘会被头压掉一小块
+     （手画在头**之前**，由头自然裁掉），观感就是"手挨着头、长在身体上"。 */
+const HAND = { r: 27, y: 268, dx: 65 };          // 球心 CX ± 65 = 260 / 130
+
+/* 脚：半径与手相同（27），球心 y = 346 **落在桶底边线（356）附近**；
+   球心 x = CX ± 48，比桶边（65）更靠中轴 → 脚收在身体下方
+   （脚间距 42 < 手间距 76）。
+   球底 373，桶底 356 —— 只露出 17px，"脚的下面基本与身体的下面对齐"。 */
+const FOOT = { r: 27, y: 346, dx: 48 };          // 球心 CX ± 48 = 243 / 147
+const SOLE_Y = FOOT.y + FOOT.r;                  // 脚底 = 373
+
+const POM = { r: 10 };                           // 帽顶绒球半径
+
+/* ==========================================================================
+   1. 小工具
+   ========================================================================== */
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+
+/** 把 "#rgb" / "#rrggbb" / "rgb(r,g,b)" 统一解析成 [r,g,b]。
+ *  注意：shade() 返回的就是 "rgb(...)"，所以这里必须能解析 rgb()，
+ *  否则所有 rgba(shade(...)) 都会退化成灰色。 */
+function hex2rgb(col) {
+  let h = String(col).trim();
+  const m = h.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (m) return [+m[1], +m[2], +m[3]];
+  h = h.replace(/^#/, "");
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return [255, 255, 255];   // 无效输入按白处理
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** 明暗调整：amt > 0 提亮，amt < 0 压暗 */
+function shade(hex, amt) {
+  const c = hex2rgb(hex);
+  const f = function (v) {
+    const t = amt >= 0 ? 255 : 0;
+    return Math.round(lerp(v, t, Math.abs(amt)));
+  };
+  return "rgb(" + f(c[0]) + "," + f(c[1]) + "," + f(c[2]) + ")";
+}
+
+function rgba(col, a) {
+  const c = hex2rgb(col);
+  return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
+}
+
+/** 带种子的伪随机（需要固定不变抖动时使用） */
+function rng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5;  s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/* ==========================================================================
+   2. 状态
+   ========================================================================== */
+
+/* 色槽：每项 = [键, 界面长名, 默认色, 参数面板短名]。
+   长名给取色区用（可以写清楚），短名给参数横带用（色块很窄，不能溢出）。 */
+const COLOR_SLOTS = [
+  ["skin",   "肤色 / 脸手脚",  "#f6ecdd", "肤色"],
+  ["eye",    "眼睛",          "#4a3628", "眼睛"],
+  ["blush",  "腮红",          "#f0a89b", "腮红"],
+  ["hair",   "头发",          "#a9773f", "头发"],
+  ["hat",    "帽子",          "#d4443c", "帽子"],
+  ["trim",   "花边 / 卷边",    "#fdf8f2", "花边"],
+  ["top",    "上衣",          "#d4443c", "上衣"],
+  ["bottom", "下装 / 背带",    "#d4443c", "下装"],
+  ["lining", "外套内衬",       "#ffffff", "内衬"],
+  ["tie",    "领带",          "#8aa9da", "领带"],
+  ["shoe",   "鞋子 / 脚",      "#e0917f", "鞋子"]
+];
+
+const OPTIONS = {
+  hair: [
+    ["none",         "无头发"],
+    ["curly-mid",    "中长卷发"],
+    ["bob",          "蘑菇头"],
+    ["bob-curly",    "卷卷波波"],
+    ["wavy-mid",     "微卷外翘"],
+    ["long",         "长直发"],
+    ["inbob",        "内扣短发"],
+    ["twin",         "双马尾"],
+    ["twin-spiral",  "螺旋双马尾"],
+    ["twin-mid",     "中长双马尾"],
+    ["twin-curly",   "卷长双马尾"],
+    ["twin-short",   "短双马尾"],
+    ["side-tail",    "侧马尾"],
+    ["pony-mid",     "中马尾"],
+    ["pony-long",    "长马尾"],
+    ["pony-floor",   "落地马尾"],
+    ["bun",          "丸子头"],
+    ["bun-double",   "双丸子"]
+  ],
+  hat: [
+    ["none",    "不戴"],
+    ["bobble",  "毛线帽"],
+    ["beret",   "贝雷帽"],
+    ["bucket",  "渔夫帽"],
+    ["bow",     "蝴蝶结"],
+    ["beanie",  "尖顶帽"],
+    ["headband","发箍"],
+    ["bowler",  "圆顶礼帽"],
+    ["cap",     "棒球帽"]
+  ],
+  top: [
+    ["none",     "无上衣"],
+    ["tee",      "纯色短袖"],
+    ["vest",     "无袖背心"],
+    ["camisole", "吊带露肩"],
+    ["striped",  "横条纹背心"],
+    ["puff",     "泡泡袖上衣"],
+    ["sweater",  "针织毛衣"],
+    ["jacket",   "敞怀外套"]
+  ],
+  bottom: [
+    ["none",          "无下装"],
+    ["shorts",        "短裤"],
+    ["skirt",         "A 字短裙"],
+    ["skirt-long",    "长裙（钟形）"],
+    ["skirt-pleat",   "百褶伞裙"],
+    ["skirt-puff",    "洛丽塔裙"],
+    ["dress",         "连身裙"],
+    ["dress-layered", "连身裙 + 内搭"]
+  ]
+};
+
+/* 附加元素（钩织纹理、围裙都已按用户要求整项移除） */
+const EXTRA_SLOTS = [
+  ["straps",     "背带"],
+  ["puffSleeve", "泡泡袖"],
+  ["lace",       "花边"],
+  ["tie",        "领带"],
+  ["shoes",      "小鞋子"]
+];
+
+const PRESETS = [
+  { name: "素体",
+    c: { skin:"#f6ecdd", eye:"#4c382a", blush:"#efa696", hair:"#a9773f", hat:"#f3e6d6", trim:"#fdf8f2", top:"#f6ecdd", bottom:"#f6ecdd", lining:"#ffffff", tie:"#8aa9da", shoe:"#f6ecdd" },
+    o: { hair:"none", hat:"none", top:"none", bottom:"none", straps:false, puffSleeve:false, tie:false, shoes:false } },
+  { name: "红帽棕发",
+    c: { skin:"#f6ecdd", eye:"#4c382a", blush:"#efa696", hair:"#a9773f", hat:"#d4443c", trim:"#fdf8f2", top:"#d4443c", bottom:"#d4443c", lining:"#ffffff", tie:"#8aa9da", shoe:"#fdf8f2" },
+    o: { hair:"curly-mid", hat:"bobble", top:"striped", bottom:"shorts", straps:false, puffSleeve:false, tie:false, shoes:false } },
+  { name: "粉紫长裙",
+    c: { skin:"#f6efe6", eye:"#5b4436", blush:"#ef9f95", hair:"#d9a6c4", hat:"#f3e3ef", trim:"#fdf8f2", top:"#ffffff", bottom:"#a97fd0", lining:"#ffffff", tie:"#8aa9da", shoe:"#f3e3ef" },
+    o: { hair:"wavy-mid", hat:"none", top:"camisole", bottom:"skirt-long", straps:false, puffSleeve:false, tie:false, shoes:false } },
+  { name: "薄荷泡泡袖",
+    c: { skin:"#f6efe4", eye:"#4d3b2e", blush:"#f0a196", hair:"#93b096", hat:"#e6efe3", trim:"#fdf8f2", top:"#f6bcc4", bottom:"#8aa9da", lining:"#ffffff", tie:"#8aa9da", shoe:"#fdf8f2" },
+    o: { hair:"bob-curly", hat:"none", top:"puff", bottom:"shorts", straps:false, puffSleeve:true, tie:false, shoes:true } },
+  { name: "敞怀外套",
+    c: { skin:"#f6efe4", eye:"#4d3b2e", blush:"#f0a196", hair:"#9db3a0", hat:"#eef2ea", trim:"#fdf8f2", top:"#7f9fb5", bottom:"#4a5a68", lining:"#ffffff", tie:"#d4443c", shoe:"#3f4a55" },
+    o: { hair:"inbob", hat:"none", top:"jacket", bottom:"skirt", straps:false, puffSleeve:false, tie:true, shoes:true } }
+];
+
+const DEFAULT_STATE = {
+  hair: "curly-mid",
+  hat: "bobble",
+  top: "striped",
+  bottom: "shorts",
+  extra: { transparent: false, printParams: false, straps: false, puffSleeve: false, lace: true, tie: false, shoes: false },
+  colors: {}
+};
+COLOR_SLOTS.forEach(function (s) { DEFAULT_STATE.colors[s[0]] = s[2]; });
+
+const state = {
+  hair: DEFAULT_STATE.hair,
+  hat: DEFAULT_STATE.hat,
+  top: DEFAULT_STATE.top,
+  bottom: DEFAULT_STATE.bottom,
+  extra: Object.assign({ transparent: false }, DEFAULT_STATE.extra),
+  colors: Object.assign({}, DEFAULT_STATE.colors)
+};
+
+const STORE_KEY = "crochet-doll-studio-v3";
+
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式忽略 */ }
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (p && typeof p === "object") {
+      if (OPTIONS.hair.some(function (o) { return o[0] === p.hair; })) state.hair = p.hair;
+      if (OPTIONS.hat.some(function (o) { return o[0] === p.hat; })) state.hat = p.hat;
+      if (OPTIONS.top.some(function (o) { return o[0] === p.top; })) state.top = p.top;
+      if (OPTIONS.bottom.some(function (o) { return o[0] === p.bottom; })) state.bottom = p.bottom;
+      if (p.extra) EXTRA_SLOTS.forEach(function (e) {
+        if (typeof p.extra[e[0]] === "boolean") state.extra[e[0]] = p.extra[e[0]];
+      });
+      if (p.colors) COLOR_SLOTS.forEach(function (s) {
+        if (typeof p.colors[s[0]] === "string" && /^#[0-9a-f]{6}$/i.test(p.colors[s[0]])) {
+          state.colors[s[0]] = p.colors[s[0]];
+        }
+      });
+    }
+  } catch (e) { /* 数据损坏则用默认 */ }
+}
+
+/* 当前生效的配色（含派生色），每帧重算。绘制代码只读 C.* */
+let C = {};
+function computePalette() {
+  const s = state.colors;
+  C = {
+    skin:       s.skin,
+    skinDeep:   shade(s.skin, -0.26),
+    eye:        s.eye,
+    blush:      s.blush,
+    hair:       s.hair,
+    hairDeep:   shade(s.hair, -0.34),
+    hat:        s.hat,
+    hatDeep:    shade(s.hat, -0.20),
+    trim:       s.trim,
+    top:        s.top,
+    topDeep:    shade(s.top, -0.18),
+    bottom:     s.bottom,
+    bottomDeep: shade(s.bottom, -0.18),
+    lining:     s.lining,
+    liningDeep: shade(s.lining, -0.16),
+    tie:        s.tie,
+    tieDeep:    shade(s.tie, -0.20),
+    shoe:       s.shoe,
+    shoeDeep:   shade(s.shoe, -0.18)
+  };
+}
+
+/* 连身裙会隐藏上衣层；「连身裙 + 内搭」则保留 */
+function topVisible() {
+  if (state.bottom === "dress") return false;
+  return state.top !== "none";
+}
+
+/* 下装是否可见（"无下装"时不显示） */
+function bottomVisible() {
+  return state.bottom !== "none";
+}
+
+/* 身体两段上色：上衣遮不到的地方用上衣色、下装遮不到的地方用下装色，
+   这样衣服与身体之间的缝隙永远不会漏出肉色。手和脚不受影响。
+   "按实际穿戴决定"：没穿上衣时上半身仍是肤色，没穿下装时下半身仍是肤色。 */
+function torsoTopColor() { return topVisible() ? C.top : C.skin; }
+function torsoBottomColor() { return bottomVisible() ? C.bottom : C.skin; }
+
+/* ==========================================================================
+   3. 绘制原语
+   ========================================================================== */
+
+function rr(c, x, y, w, h, r) {
+  if (w < 0) { x += w; w = -w; }
+  if (h < 0) { y += h; h = -h; }
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/** 椭圆：半径一律夹到 ≥ 0.1，避免任何负数半径让 canvas 抛 IndexSizeError */
+function ell(c, cx, cy, rx, ry) {
+  c.beginPath();
+  c.ellipse(cx, cy, Math.max(0.1, Math.abs(rx)), Math.max(0.1, Math.abs(ry)), 0, 0, TAU);
+  c.closePath();
+}
+
+/** 圆角梯形：下装裙摆用。w0/w1 是上/下口的「全宽」。 */
+function trap(c, x0, y0, w0, x1, y1, w1, r) {
+  r = r || 6;
+  const ax0 = x0 - w0 / 2, ax1 = x0 + w0 / 2;
+  const bx0 = x1 - w1 / 2, bx1 = x1 + w1 / 2;
+  const dy = Math.max(2, y1 - y0);
+  const up = Math.min(16, dy * 0.45);
+  c.beginPath();
+  c.moveTo(ax0 + r, y0);
+  c.lineTo(ax1 - r, y0);
+  c.quadraticCurveTo(ax1, y0, ax1 + (bx1 - ax1) * 0.10, y0 + up);
+  c.lineTo(bx1 - r * 0.7, y1 - r * 0.5);
+  c.quadraticCurveTo(bx1, y1, bx1 - r, y1);
+  c.lineTo(bx0 + r, y1);
+  c.quadraticCurveTo(bx0, y1, bx0 + r * 0.7, y1 - r * 0.5);
+  c.lineTo(ax0 - (ax0 - bx0) * 0.10, y0 + up);
+  c.quadraticCurveTo(ax0, y0, ax0 + r, y0);
+  c.closePath();
+}
+
+/* ---------------- 裙型：都由"上口全宽 w0 / 下口全宽 w1 / 高度"驱动 ----------------
+   共同点：腰口收圆角、下摆收圆角，绝不用生硬的直线梯形。
+   （旧的 bellPath / 波浪下摆实现已删除：波浪摆观感不好，改为平整圆滑下摆。） */
+
+/** 长裙 / 伞裙：钟形轮廓 + **平整圆滑的下摆**。
+ *  下摆做成"两端圆角 + 中间一条很浅的弧"，既不是生硬直边，也不做波浪。 */
+function skirtPathFlat(cx, y0, w0, y1, w1) {
+  return function (c) {
+    const a0 = w0 / 2, a1 = w1 / 2;
+    const rr0 = Math.min(14, a0 * 0.5);
+    c.beginPath();
+    c.moveTo(cx - a0 + rr0, y0);
+    c.lineTo(cx + a0 - rr0, y0);
+    c.quadraticCurveTo(cx + a0, y0, cx + a0 + (a1 - a0) * 0.12, y0 + (y1 - y0) * 0.18);
+    // 右侧外扩弧 → 右下圆角
+    c.bezierCurveTo(cx + a1 * 0.96, y0 + (y1 - y0) * 0.52,
+                    cx + a1 * 1.02, y1 - (y1 - y0) * 0.20,
+                    cx + a1 - 4, y1 - 8);
+    c.quadraticCurveTo(cx + a1 - 2, y1 + 4, cx + a1 - 18, y1 + 5);
+    // 下摆：一条非常浅的弧（比直线柔和，又不形成波浪）
+    c.quadraticCurveTo(cx, y1 + 9, cx - a1 + 18, y1 + 5);
+    c.quadraticCurveTo(cx - a1 + 2, y1 + 4, cx - a1 + 4, y1 - 8);
+    // 左侧外扩弧 → 回到腰口
+    c.bezierCurveTo(cx - a1 * 1.02, y1 - (y1 - y0) * 0.20,
+                    cx - a1 * 0.96, y0 + (y1 - y0) * 0.52,
+                    cx - a0 - (a1 - a0) * 0.12, y0 + (y1 - y0) * 0.18);
+    c.quadraticCurveTo(cx - a0, y0, cx - a0 + rr0, y0);
+    c.closePath();
+  };
+}
+
+/** JK 式折面裙：先铺满整片底色，再一片一片盖「折面」。
+ *  每片折面用底色压暗一点填充（明暗交替），并描一条浅色折痕；
+ *  所有折面都裁在裙形内部，所以只会"看起来有褶"，不会溢出轮廓。 */
+function drawJKPleats(c, cx, y0, w0, y1, w1, folds) {
+  const n = folds || 9;
+  const a0 = w0 / 2, a1 = w1 / 2;
+
+  /** 第 k 片折面：腰口窄、下摆宽的梯形，两端放圆角 */
+  const foldPath = function (k) {
+    return function (cc) {
+      const t0 = k / n, t1 = (k + 1) / n;
+      const topL = cx + t0 * a0, topR = cx + t1 * a0;
+      const botL = cx + t0 * a1, botR = cx + t1 * a1;
+      const rr = Math.min(7, Math.abs(botR - botL) * 0.22);
+      cc.beginPath();
+      cc.moveTo(topL, y0 + 7);
+      cc.quadraticCurveTo((topL + botL) / 2, (y0 + y1) * 0.55, botL + rr, y1 + 3);
+      cc.quadraticCurveTo((botL + botR) / 2, y1 + 7, botR - rr, y1 + 3);
+      cc.quadraticCurveTo((topR + botR) / 2, (y0 + y1) * 0.55, topR, y0 + 7);
+      cc.closePath();
+    };
+  };
+
+  c.save();
+  for (let k = 0; k < n; k++) {
+    // 奇偶交替：奇数片压暗，偶数片保持底色 → 形成折面明暗
+    if (k % 2 === 1) {
+      const p = foldPath(k);
+      c.fillStyle = rgba(C.bottomDeep, 0.55);
+      p(c);
+      c.fill();
+    }
+  }
+  // 折痕线：每两片的交界处，从腰口散到下摆
+  c.lineCap = "round";
+  c.lineWidth = 1.5;
+  c.strokeStyle = rgba(C.bottomDeep, 0.42);
+  for (let k = 1; k < n; k++) {
+    const t = k / n;
+    c.beginPath();
+    c.moveTo(cx + t * a0, y0 + 7);
+    c.quadraticCurveTo(cx + t * (a0 + a1) / 2, (y0 + y1) / 2, cx + t * a1, y1 + 3);
+    c.stroke();
+  }
+  // 高光折线（描在折面左缘），让褶更有体积
+  c.lineWidth = 1.1;
+  c.strokeStyle = "rgba(255,255,255,0.34)";
+  for (let k = 1; k < n; k++) {
+    const t = (k - 0.12) / n;
+    c.beginPath();
+    c.moveTo(cx + t * a0, y0 + 10);
+    c.quadraticCurveTo(cx + t * (a0 + a1) / 2, (y0 + y1) / 2, cx + t * a1, y1 - 2);
+    c.stroke();
+  }
+  c.restore();
+}
+
+/* pleatPath / drawPleats 均已废弃删除：
+   百褶伞裙现在用 skirtPathFlat() 钟形轮廓 + drawJKPleats() 的 JK 式竖向褶线。 */
+
+/** 洛丽塔蓬松裙：腰口打褶外鼓，下摆一层加厚荷叶边 */
+function puffPath(cx, y0, w0, y1, w1, frill) {
+  const fr = frill === undefined ? 14 : frill;
+  return function (c) {
+    const a0 = w0 / 2, a1 = w1 / 2;
+    const pts = [];
+    // 上口
+    pts.push([cx - a0, y0 + 8]);
+    pts.push([cx - a0 * 0.5, y0 - 5]);
+    pts.push([cx + a0 * 0.5, y0 - 5]);
+    pts.push([cx + a0, y0 + 8]);
+    // 右侧：向外鼓出去
+    pts.push([cx + a0 + (a1 - a0) * 0.55, y0 + (y1 - y0) * 0.30]);
+    pts.push([cx + a1, y0 + (y1 - y0) * 0.60]);
+    pts.push([cx + a1 + 4, y1 - fr * 0.6]);
+    // 荷叶边：一圈外翻的小波
+    pts.push([cx + a1 * 0.92, y1 + fr]);
+    pts.push([cx + a1 * 0.55, y1 + fr * 0.45]);
+    pts.push([cx + a1 * 0.30, y1 + fr * 1.05]);
+    pts.push([cx, y1 + fr * 0.5]);
+    pts.push([cx - a1 * 0.30, y1 + fr * 1.05]);
+    pts.push([cx - a1 * 0.55, y1 + fr * 0.45]);
+    pts.push([cx - a1 * 0.92, y1 + fr]);
+    // 左侧往回
+    pts.push([cx - a1 - 4, y1 - fr * 0.6]);
+    pts.push([cx - a1, y0 + (y1 - y0) * 0.60]);
+    pts.push([cx - a0 - (a1 - a0) * 0.55, y0 + (y1 - y0) * 0.30]);
+    smoothLoop(c, pts);
+  };
+}
+
+/** 身体桶形：肩部圆润、往下略收成胯，是下装能挂住的实体。
+ *  刻意保持"接近圆角矩形"的整体轮廓 —— 全身轮廓越简单，越像钩织玩偶。 */
+function torsoPath(c) {
+  const t = TORSO;
+  const bx = 5;                                  // 两侧各内收 5（桶够宽了，几乎不用收腰）
+  c.beginPath();
+  c.moveTo(t.x + t.r, t.y);
+  c.lineTo(t.x + t.w - t.r, t.y);
+  c.quadraticCurveTo(t.x + t.w, t.y, t.x + t.w, t.y + t.r);
+  c.bezierCurveTo(t.x + t.w, t.y + 80, t.x + t.w - bx * 0.20, t.y + 112, t.x + t.w - bx, t.y + t.h);
+  c.lineTo(t.x + bx, t.y + t.h);
+  c.bezierCurveTo(t.x + bx * 0.20, t.y + 112, t.x, t.y + 80, t.x, t.y + t.r);
+  c.quadraticCurveTo(t.x, t.y, t.x + t.r, t.y);
+  c.closePath();
+}
+
+/* ---- 诊断：任何一段绘制抛异常都记下来并继续画后面的，而不是让 drawScene 中断。
+        一旦中断，表现就是"后面所有东西都不显示"。 ---- */
+const ISSUES = [];
+function noteIssue(label, e) {
+  const msg = (e && e.message) ? e.message : String(e);
+  // 同类问题合并计数，避免面板被刷屏
+  for (let i = 0; i < ISSUES.length; i++) {
+    if (ISSUES[i].label === label && ISSUES[i].msg === msg) { ISSUES[i].n++; return; }
+  }
+  ISSUES.push({ label: label, msg: msg, n: 1 });
+  if (typeof console !== "undefined" && console.error) {
+    console.error("[doll] " + label + " 绘制失败:", e);
+  }
+}
+
+/** 包一层：路径函数抛异常时退化成空路径，绝不让 canvas 停在半开状态 */
+function safePath(pathFn) {
+  return function (c) {
+    try {
+      pathFn(c);
+    } catch (e) {
+      noteIssue("路径", e);
+      try { c.beginPath(); } catch (e2) { /* 忽略 */ }
+    }
+  };
+}
+
+/** 包一层：单个部件失败不影响整张图 */
+function part(label, fn) {
+  return function (c) {
+    try {
+      fn(c);
+    } catch (e) {
+      noteIssue(label, e);
+    }
+  };
+}
+
+/** 把点列的"中点"当端点、原点当控制点缝合成闭合光滑曲线。
+ *  必须做有效性过滤：点数不足、含 NaN/Infinity 的点都会让 canvas 抛异常，
+ *  而 canvas 一旦抛异常，后面所有部件就全都不画了。 */
+function smoothLoop(c, pts) {
+  const clean = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const x = p && +p[0], y = p && +p[1];
+    if (!isFinite(x) || !isFinite(y)) continue;
+    clean.push([x, y]);
+  }
+  const n = clean.length;
+  if (n < 3) { c.beginPath(); return; }
+  const mid = function (a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  const m0 = mid(clean[n - 1], clean[0]);
+  c.beginPath();
+  c.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) {
+    const p = clean[i];
+    const q = clean[(i + 1) % n];
+    const m = mid(p, q);
+    c.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+  }
+  c.closePath();
+}
+
+/** 有机轮廓：绕一圈按半径函数取点，做出"钩织的起伏"而不是折线。
+ *  fn 返回 { r, ox, oy }；任何非有限值都回落到安全默认。 */
+function organicLoop(c, ocx, ocy, n, fn) {
+  const pts = [];
+  const cnt = Math.max(3, Math.round(n) || 3);
+  for (let i = 0; i < cnt; i++) {
+    const a = (i / cnt) * TAU;
+    let v = null;
+    try { v = fn(a); } catch (e) { v = null; }
+    const r = (v && isFinite(v.r)) ? +v.r : 1;
+    const ox = (v && isFinite(v.ox)) ? +v.ox : 0;
+    const oy = (v && isFinite(v.oy)) ? +v.oy : 0;
+    pts.push([ocx + Math.cos(a) * r + ox, ocy + Math.sin(a) * r + oy]);
+  }
+  smoothLoop(c, pts);
+}
+
+/**
+ * 核心：给任意路径填充「毛线色块」
+ * 画法 = 底色 + 径向体积明暗 + 轮廓线（钩织纹理功能已整项移除）
+ */
+function yarn(c, pathFn, color, opt) {
+  opt = opt || {};
+  const p = safePath(pathFn);
+
+  c.save();
+  p(c);
+  c.save();
+  c.clip();
+
+  // 1) 底色：source-over 压到已有内容上（这样背景不会被挖空）
+  c.fillStyle = color;
+  c.fillRect(0, 0, W, H);
+
+  // 2) 体积：内圈亮、外圈沉，让每块布/每块皮肤都有体积
+  if (opt.depth !== false) {
+    c.globalCompositeOperation = "source-atop";
+    const lx = opt.lightX === undefined ? CX - 30 : opt.lightX;
+    const ly = opt.lightY === undefined ? 110 : opt.lightY;
+    const g = c.createRadialGradient(lx, ly, 12, CX, 210, 320);
+    g.addColorStop(0, "rgba(255,255,255,0.30)");
+    g.addColorStop(0.44, "rgba(255,255,255,0.05)");
+    g.addColorStop(1, "rgba(58,40,26,0.26)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = "source-over";
+  }
+
+  // 3) 轮廓线
+  if (opt.stroke !== false) {
+    c.lineJoin = "round";
+    c.lineWidth = opt.lw || 1.8;
+    c.strokeStyle = opt.strokeColor || rgba(shade(color, -0.42), 0.5);
+    p(c);
+    c.stroke();
+  }
+
+  c.restore();
+  c.restore();
+}
+
+/** 只描边不填充 */
+function ink(c, pathFn, color, lw) {
+  c.save();
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  c.lineWidth = lw || 1.8;
+  c.strokeStyle = color;
+  safePath(pathFn)(c);
+  c.stroke();
+  c.restore();
+}
+
+/** 实心球 + 高光：帽顶球、扣子、花边小半圆用 */
+function ball(c, x, y, r, color, opt) {
+  opt = opt || {};
+  yarn(c, function (cc) { ell(cc, x, y, r, r); }, color, {
+    lw: opt.lw || 1.6,
+    lightX: x - r * 0.35,
+    lightY: y - r * 0.75,
+    strokeColor: opt.strokeColor
+  });
+  c.save();
+  ell(c, x, y, r, r);
+  c.clip();
+  const g = c.createRadialGradient(x - r * 0.34, y - r * 0.40, r * 0.06, x - r * 0.2, y - r * 0.25, r * 1.5);
+  g.addColorStop(0, "rgba(255,255,255,0.5)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = g;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+  c.restore();
+}
+
+/** 连续小半圆花边：沿一条线铺 n 个半圆（领口 / 袖口 / 衣摆 / 裙摆 / 帽檐 / 鞋口）
+ *  push > 0 一律朝下/朝外，push < 0 朝上/朝内 —— 不依赖线段方向。
+ *  画布 +y 朝下，因此水平边 (dx>0, dy=0) 的法线要取 (0,+1)，即法线 = (-dy, dx)。 */
+function scallops(c, x0, y0, x1, y1, n, r, color, opt) {
+  opt = opt || {};
+  const dx = (x1 - x0) / n;
+  const dy = (y1 - y0) / n;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const push = opt.push || 0;
+  for (let i = 0; i < n; i++) {
+    const px = x0 + dx * (i + 0.5) + nx * push;
+    const py = y0 + dy * (i + 0.5) + ny * push;
+    ball(c, px, py, r, color, { lw: 1.3 });
+  }
+}
+
+/* cableKnit（针织麻花纹）已按"不要太多细节"整项删除 */
+
+/* ==========================================================================
+   4. 四个球：手 / 脚
+   --------------------------------------------------------------------------
+   没有胳膊、没有腿。就是四个球贴在身体上：
+   左右两个球心贴住桶的肩线，下缘两个球心在桶底之下、鼓出身体轮廓。
+   四个球都用 organicLoop，因此轮廓是"手作的圆"而不是数学正圆（更像钩织球）。
+   ========================================================================== */
+
+function handCenters() { return [CX - HAND.dx, CX + HAND.dx]; }
+function footCenters() { return [CX - FOOT.dx, CX + FOOT.dx]; }
+
+/** 手：球 + 朝外的一个小拇指鼓包（角度 0 = 正右，π = 正左） */
+function handPath(x) {
+  const s = x < CX ? -1 : 1;
+  const base = s > 0 ? 0 : Math.PI;
+  return function (c) {
+    organicLoop(c, x, HAND.y, 22, function (a) {
+      return { r: HAND.r + 2.2 * Math.exp(-Math.pow((a - base) / 0.6, 2)) };
+    });
+  };
+}
+
+/** 脚：一个真正的完整圆球。
+ *  刻意不加"脚趾鼓包"——球心（350）本身就在桶底边线（360）附近，
+ *  露在身体外面的已经是完整大半个球，再加鼓包只会让轮廓看着不圆。
+ *  两只脚完全一致（之前的鼓包是同一个角度，并不镜像，反而显得不对称）。 */
+function footPath(x) {
+  return function (c) {
+    c.beginPath();
+    c.arc(x, FOOT.y, FOOT.r, 0, TAU);
+    c.closePath();
+  };
+}
+
+/** 脚：一个真正的完整圆球。
+ *  勾选「小鞋子」时用**鞋子色槽**给脚球上色（这样"改了鞋子颜色就是改了脚的颜色"），
+ *  未勾选时用肤色。 */
+function drawFeet(c) {
+  const col = state.extra.shoes ? C.shoe : C.skin;
+  const lx = state.extra.shoes ? C.shoeDeep : C.skinDeep;
+  footCenters().forEach(function (x) {
+    ink(c, footPath(x), rgba(lx, 0.55), 2.6);
+    yarn(c, footPath(x), col, { lightX: x - 10, lightY: FOOT.y - 30 });
+  });
+}
+
+function drawHands(c) {
+  handCenters().forEach(function (x) {
+    // 先描一圈深一点的边，让球在身体上有"贴上去"的层次
+    ink(c, handPath(x), rgba(C.skinDeep, 0.55), 2.6);
+    yarn(c, handPath(x), C.skin, { lightX: x - 8, lightY: HAND.y - 20 });
+  });
+}
+
+/** 鞋：只在脚球上加一圈花边（鞋口），不再有鞋带、交叉线等细节 */
+function drawShoes(c) {
+  footCenters().forEach(function (x) {
+    if (laceOn()) scallops(c, x - 16, FOOT.y - 6, x + 16, FOOT.y - 6, 3, 5, C.trim, { push: -3 });
+  });
+}
+
+/** 下摆 y —— 供"脚部可见区"裁剪使用。
+ *  **只有长款裙装会裁掉脚**，其余款式一律返回 null = 完全不裁。 */
+function bottomHemY() {
+  const style = state.bottom;
+  if (style === "skirt-long") return 398;      // 下摆平整（最底 y1+9 = 393）
+  if (style === "skirt-pleat") return 398;
+  if (style === "skirt-puff") return 389;
+  if (style === "dress" || style === "dress-layered") return 388;
+  return null;
+}
+
+/** 脚（含鞋）：只在长裙时被下摆裁掉，其余款式完整绘制。
+ *  脚画在裤子类**之后**（压在裤子上）、裙子**之前**（被裙子盖住）。 */
+function drawFootwear(c) {
+  const hemY = bottomHemY();
+  const shoeOn = !!state.extra.shoes;
+  if (hemY === null) {
+    if (shoeOn) drawShoes(c);
+    drawFeet(c);
+    return;
+  }
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, W, hemY);
+  c.clip();
+  if (shoeOn) drawShoes(c);
+  drawFeet(c);
+  c.restore();
+}
+
+/* ==========================================================================
+   5. 身体
+   ========================================================================== */
+
+function drawTorso(c) {
+  // 没有脖子，也没有脖子阴影：头直接压在桶顶
+  yarn(c, torsoPath, C.skin, { lightY: 252 });
+
+  /* 身体两段上色：把桶身裁成上下两半，
+     上半用「上衣色」、下半用「下装色」，
+     于是衣服盖不到的身体部分不会漏出肉色。
+     没穿对应衣服时该段仍是肤色（按实际穿戴决定）。 */
+  const splitY = SEAM.mid;                        // 301：上身/下身分界（身体正中）
+  const topCol = torsoTopColor();
+  const botCol = torsoBottomColor();
+  if (topCol !== C.skin || botCol !== C.skin) {
+    c.save();
+    torsoPath(c);
+    c.clip();
+    if (topCol !== C.skin) {
+      c.fillStyle = topCol;
+      c.fillRect(TORSO.x - 4, TORSO.y - 4, TORSO.w + 8, splitY - TORSO.y + 4);
+    }
+    if (botCol !== C.skin) {
+      c.fillStyle = botCol;
+      c.fillRect(TORSO.x - 4, splitY, TORSO.w + 8, TORSO.y + TORSO.h - splitY + 4);
+    }
+    c.restore();
+  }
+}
+
+/* ==========================================================================
+   6. 头 / 五官 —— Q 版的关键：脸占比大、眼睛大且圆、嘴小
+   ========================================================================== */
+
+function headPath(c) {
+  ell(c, HEAD.cx, HEAD.cy, HEAD.rx, HEAD.ry);
+}
+
+function drawHead(c) {
+  // 没有脖子：直接画大圆脸，底部和桶顶咬合
+  yarn(c, headPath, C.skin, { lightX: CX - 40, lightY: 116 });
+}
+
+function drawFace(c) {
+  const ex = 27;            // 眼睛距中轴
+  const ey = HEAD.cy + 32;  // 眼睛 y = 194
+  const ew = 8, eh = 18;    // 圆角长方形：宽 8 不变，高加长到 18（上下是圆边）
+
+  // --- 腮红（在眼睛斜下方） ---
+  [-1, 1].forEach(function (s) {
+    const bx = HEAD.cx + s * 54, by = HEAD.cy + 52;
+    c.save();
+    ell(c, bx, by, 14, 8);
+    c.clip();
+    const g = c.createRadialGradient(bx, by, 1, bx, by, 15);
+    g.addColorStop(0, rgba(C.blush, 0.85));
+    g.addColorStop(1, rgba(C.blush, 0));
+    c.fillStyle = g;
+    c.fillRect(bx - 16, by - 13, 32, 26);
+    c.restore();
+  });
+
+  // --- 眼睛：圆角长方形（上下圆边），单色实心，没有高光没有描边 ---
+  [-1, 1].forEach(function (s) {
+    rr(c, HEAD.cx + s * ex - ew / 2, ey - eh / 2, ew, eh, ew / 2);
+    c.fillStyle = C.eye;
+    c.fill();
+  });
+
+  // 鼻子和嘴巴已按需求整段去掉，只保留眼睛和腮红
+}
+
+/* ==========================================================================
+   7. 头发
+   --------------------------------------------------------------------------
+   后发是一整片连续体积（只填充一次、只描一次外轮廓），
+   下缘用 cos 起伏做出钩织的鼓包 —— 不是一堆小球。
+   ========================================================================== */
+
+/** 后发：从头顶往下垂的一整片。
+ *  @param topOff / botOff  相对头中心的 y 偏移（负数=头顶上方）
+ *  @param wav / wavN       下摆起伏幅度 / 鼓包数量
+ *  @param taper            顶部相对下摆的收窄比例（1 = 不收窄，>1 = 头顶更窄） */
+function drawHairBack(c, style) {
+  if (style === "none") return;          // 无头发：后发整层不画
+  const cx = HEAD.cx, cy = HEAD.cy, rx = HEAD.rx, ry = HEAD.ry;
+  const col = C.hair;
+
+  function hairVolume(wt, wb, topOff, botOff, wav, wavN, taper) {
+    // 顶部默认撑到略宽于头（wt = 头半径 → ×1.04 ≈ 92），
+    // 否则侧发和头之间会露出两块"空隙"，看起来像头发断开。
+    const tp = taper === undefined ? 1.04 : taper;
+    return function (cc) {
+      const pts = [];
+      const topY = cy + topOff;
+      const botY = cy + botOff;
+      const verts = Math.max(2, Math.ceil(wavN / 2));
+      pts.push([cx - wt * tp, topY]);
+      pts.push([cx - wt * 0.58, topY - 24]);
+      pts.push([cx, topY - 34]);
+      pts.push([cx + wt * 0.58, topY - 24]);
+      pts.push([cx + wt * tp, topY]);
+      for (let i = 1; i <= verts; i++) {
+        const t = i / verts;
+        pts.push([cx + lerp(wt * tp, wb, Math.pow(t, 0.75)),
+                  lerp(topY, botY, Math.pow(t, 0.92))]);
+      }
+      const steps = Math.max(7, wavN * 2 + 1);
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        pts.push([cx + lerp(wb, -wb, t), botY + wav * 0.5 * Math.cos(t * Math.PI * wavN)]);
+      }
+      for (let i = verts; i >= 1; i--) {
+        const t = i / verts;
+        pts.push([cx - lerp(wt * tp, wb, Math.pow(t, 0.75)),
+                  lerp(topY, botY, Math.pow(t, 0.92))]);
+      }
+      smoothLoop(cc, pts);
+    };
+  }
+
+  /** 上端柔和提亮，让整块头发有"顶光"而不是每颗球一个高光 */
+  function topLight(amount) {
+    c.save();
+    c.globalAlpha = amount;
+    const g = c.createLinearGradient(0, cy - 80, 0, cy + 40);
+    g.addColorStop(0, "rgba(255,255,255,0.40)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g;
+    c.fillRect(cx - rx - 60, cy - 80, (rx + 60) * 2, 120);
+    c.restore();
+  }
+
+  // 下摆的连续鼓包：只填充、不提亮、不描边 → 整片依然是连续的。
+  // 按"头发分粗"的要求：鼓包数量减少、单个半径加大，更像粗毛线卷。
+  function bumps(yEdge, span, count, r) {
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0.5 : i / (count - 1);
+      const x = cx + (t - 0.5) * 2 * span;
+      const rr2 = r * (0.78 + 0.22 * Math.sin(Math.PI * t));
+      yarn(c, function (cc) { ell(cc, x, yEdge, rr2, rr2 * 0.95); }, col, { depth: false, stroke: false });
+    }
+  }
+
+  // 竖向发丝沟壑（strands）已按"不要太多细节"整项删除
+
+  if (style === "curly-mid") {
+    const p = hairVolume(94, 102, -14, 128, 9, 7);
+    yarn(c, p, col, { lightY: 66 });
+    c.save(); p(c); c.clip(); topLight(0.45); c.restore();
+    bumps(cy + 122, 94, 4, 30);
+
+  } else if (style === "bob") {
+    const p = hairVolume(94, 110, -20, 82, 5, 5);
+    yarn(c, p, col, { lightY: 70 });
+    c.save(); p(c); c.clip(); topLight(0.42); c.restore();
+    bumps(cy + 74, 96, 3, 28);
+
+  } else if (style === "bob-curly") {
+    const p = hairVolume(94, 116, -22, 94, 11, 9);
+    yarn(c, p, col, { lightY: 64 });
+    c.save(); p(c); c.clip(); topLight(0.46); c.restore();
+    bumps(cy + 84, 102, 4, 32);
+
+  } else if (style === "wavy-mid") {
+    const p = hairVolume(94, 108, -16, 162, 7, 5);
+    yarn(c, p, col, { lightY: 66 });
+    c.save(); p(c); c.clip(); topLight(0.44); c.restore();
+    bumps(cy + 158, 100, 3, 28);
+    // 外翘的发尾：左右各一条连续的钩
+    [-1, 1].forEach(function (s) {
+      const q = function (cc) {
+        cc.beginPath();
+        cc.moveTo(cx + s * 98, cy + 130);
+        cc.bezierCurveTo(cx + s * 134, cy + 160, cx + s * 136, cy + 196, cx + s * 106, cy + 204);
+        cc.bezierCurveTo(cx + s * 88, cy + 208, cx + s * 78, cy + 194, cx + s * 84, cy + 178);
+        cc.bezierCurveTo(cx + s * 92, cy + 160, cx + s * 106, cy + 148, cx + s * 98, cy + 130);
+        cc.closePath();
+      };
+      yarn(c, q, col, { lightY: 250 });
+    });
+
+  } else if (style === "long") {
+    const p = hairVolume(94, 96, -16, 180, 3, 4);
+    yarn(c, p, col, { lightY: 66 });
+    c.save(); p(c); c.clip(); topLight(0.44); c.restore();
+
+  } else if (style === "twin") {
+    // 后脑基座 + 两条连续马尾
+    const p = hairVolume(94, 100, -20, 36, 4, 5);
+    yarn(c, p, col, { lightY: 70 });
+    c.save(); p(c); c.clip(); topLight(0.42); c.restore();
+    [-1, 1].forEach(function (s) {
+      const tailColor = s < 0 ? shade(col, 0.08) : shade(col, -0.12);
+      const tail = function (cc) {
+        cc.beginPath();
+        cc.moveTo(cx + s * 86, cy - 54);
+        cc.bezierCurveTo(cx + s * 124, cy + 16, cx + s * 120, cy + 128, cx + s * 108, cy + 190);
+        cc.bezierCurveTo(cx + s * 100, cy + 210, cx + s * 82, cy + 208, cx + s * 78, cy + 188);
+        cc.bezierCurveTo(cx + s * 86, cy + 122, cx + s * 84, cy + 22, cx + s * 68, cy - 46);
+        cc.closePath();
+      };
+      yarn(c, tail, tailColor, { lightX: cx + s * 90, lightY: cy + 120 });
+      // 发圈：一个真正的环，不是球
+      const band = function (cc) { rr(cc, cx + s * 62 - (s < 0 ? 30 : 0), cy - 58, 30, 17, 8); };
+      yarn(c, band, C.trim, { lightY: cy - 54 });
+    });
+
+  } else if (style === "inbob") {
+    // 内扣短发：后发到下颌，发尾向内收
+    const p = hairVolume(92, 100, -22, 84, 4, 5);
+    yarn(c, p, col, { lightY: 68 });
+    c.save(); p(c); c.clip(); topLight(0.44); c.restore();
+    bumps(cy + 78, 88, 3, 26);
+
+  } else if (style === "side-tail") {
+    // 侧马尾：贴头皮的基座 + 右侧一条下垂的长马尾
+    const p = hairVolume(94, 98, -22, 40, 4, 5);
+    yarn(c, p, col, { lightY: 70 });
+    c.save(); p(c); c.clip(); topLight(0.42); c.restore();
+    const tail = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx + 86, cy - 46);
+      cc.bezierCurveTo(cx + 130, cy + 30, cx + 126, cy + 150, cx + 106, cy + 214);
+      cc.bezierCurveTo(cx + 96, cy + 236, cx + 74, cy + 234, cx + 70, cy + 212);
+      cc.bezierCurveTo(cx + 82, cy + 140, cx + 78, cy + 30, cx + 62, cy - 40);
+      cc.closePath();
+    };
+    yarn(c, tail, shade(col, -0.12), { lightX: cx + 86, lightY: cy + 110 });
+    const band = function (cc) { rr(cc, cx + 56, cy - 52, 30, 17, 8); };
+    yarn(c, band, C.trim, { lightY: cy - 48 });
+
+  } else if (style === "twin" || style === "twin-spiral" || style === "twin-mid"
+             || style === "twin-curly" || style === "twin-short") {
+    /* 双马尾一族：共用后脑基座，马尾的**长度/卷度/前移量**不同。
+       马尾刻意往**脸侧前方**挪（xBase 从 72 提到 84），这样正面也看得见。 */
+    const p = hairVolume(94, 98, -22, 34, 4, 5);
+    yarn(c, p, col, { lightY: 70 });
+    c.save(); p(c); c.clip(); topLight(0.42); c.restore();
+
+    const isCurly = (style === "twin-curly" || style === "twin-spiral");
+    const len = (style === "twin-short") ? 78
+              : (style === "twin-mid" || style === "twin") ? 128 : 196;
+    const spiral = (style === "twin-spiral") ? 1 : 0;      // 螺旋：更大幅度的连续波浪
+    const wob = spiral ? 13 : (isCurly ? 9 : 4);
+    const waves = spiral ? 5 : (isCurly ? 3 : 1.6);
+    const xBase = 84;                                      // 往脸侧前方挪（原来 72）
+    const xIn = 58;
+
+    [-1, 1].forEach(function (s) {
+      const tailColor = s < 0 ? shade(col, 0.08) : shade(col, -0.12);
+      const tail = function (cc) {
+        const pts = [];
+        const N = 12;
+        for (let i = 0; i <= N; i++) {
+          const t = i / N;
+          const x = xBase + 20 * Math.sin(t * Math.PI * 1.15)
+                    + wob * Math.sin(t * Math.PI * waves);
+          const y = lerp(-50, len, t);
+          pts.push([cx + s * x, cy + y]);
+        }
+        for (let i = N; i >= 0; i--) {
+          const t = i / N;
+          const x = xIn + 16 * Math.sin(t * Math.PI * 1.15)
+                    + wob * 0.8 * Math.sin(t * Math.PI * waves);
+          const y = lerp(-46, len - 14, t);
+          pts.push([cx + s * x, cy + y]);
+        }
+        smoothLoop(cc, pts);
+      };
+      yarn(c, tail, tailColor, { lightX: cx + s * (xBase - 6), lightY: cy + len * 0.5 });
+      // 发圈
+      const band = function (cc) { rr(cc, cx + s * (xBase - 12) - 15, cy - 58, 30, 17, 8); };
+      yarn(c, band, C.trim, { lightY: cy - 54 });
+    });
+
+  } else if (style === "pony-mid" || style === "pony-long" || style === "pony-floor") {
+    /* 脑后单马尾：短 / 中 / 落地三种长度。
+       马尾从脑后垂到地面，头侧能看到一束。 */
+    const p = hairVolume(94, 98, -22, 34, 4, 5);
+    yarn(c, p, col, { lightY: 70 });
+    c.save(); p(c); c.clip(); topLight(0.42); c.restore();
+
+    const len = style === "pony-mid" ? 120 : (style === "pony-long" ? 200 : 268);
+    const tail = function (cc) {
+      const pts = [];
+      const N = 14;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const x = 30 + 26 * Math.sin(t * Math.PI * 0.9) + 6 * Math.sin(t * Math.PI * 5);
+        const y = lerp(-48, len, t);
+        pts.push([cx + x, cy + y]);
+      }
+      for (let i = N; i >= 0; i--) {
+        const t = i / N;
+        const x = 2 + 20 * Math.sin(t * Math.PI * 0.9) + 5 * Math.sin(t * Math.PI * 5);
+        const y = lerp(-44, len - 16, t);
+        pts.push([cx + x, cy + y]);
+      }
+      smoothLoop(cc, pts);
+    };
+    yarn(c, tail, shade(col, -0.12), { lightX: cx + 20, lightY: cy + len * 0.45 });
+    const band = function (cc) { rr(cc, cx + 8, cy - 58, 30, 17, 8); };
+    yarn(c, band, C.trim, { lightY: cy - 54 });
+
+  } else if (style === "bun" || style === "bun-double") {
+    // 贴头皮的基座
+    const p = hairVolume(93, 90, -28, 22, 3, 4);
+    yarn(c, p, col, { lightY: 72 });
+    if (style === "bun") {
+      const bxx = cx + 20, byy = cy - ry - 2;      // 往右外挪，正面也能看见
+      yarn(c, function (cc) {
+        organicLoop(cc, bxx, byy, 16, function (a) {
+          return { r: 30 + 2.2 * Math.sin(a * 3) };
+        });
+      }, col, { lightX: bxx - 8, lightY: byy - 20 });
+      // 缠绕的凹槽
+      for (let i = 0; i < 3; i++) {
+        ink(c, function (cc) {
+          cc.beginPath();
+          cc.ellipse(bxx, byy, 28, 7 + i * 8, 0, 0, TAU);
+        }, rgba(C.hairDeep, 0.20), 1.8);
+      }
+      // 根部的发圈
+      const band = function (cc) { rr(cc, bxx - 17, byy + 20, 34, 13, 6); };
+      yarn(c, band, C.trim, { lightY: byy + 20 });
+    } else {
+      [-1, 1].forEach(function (s) {
+        const bxx = cx + s * 72, byy = cy - ry + 16;   // 往两侧外挪，正面更明显
+        yarn(c, function (cc) {
+          organicLoop(cc, bxx, byy, 14, function (a) { return { r: 24 + 2 * Math.sin(a * 3) }; });
+        }, s < 0 ? shade(col, 0.06) : col, { lightX: bxx - 6, lightY: byy - 16 });
+        const band = function (cc) { rr(cc, bxx - 14, byy + 16, 28, 11, 5); };
+        yarn(c, band, C.trim, { lightY: byy + 16 });
+      });
+    }
+  }
+}
+
+/** 刘海：绕着头顶一整圈的连续发片。
+ *  ------------------------------------------------------------------
+ *  **中线上不能有任何开口** —— 三种刘海的下缘都写成"左右对称的单个余弦波"，
+ *  保证 t=0.5（正中）处导数为 0，不会出现 V 形凹口露出额头。
+ *  整片只填充一次、只描一次外轮廓，绝不拆成一串小球。
+ *  @param fy 刘海下缘基准 y（耳际高度）
+ *  @param kind  curly = 卷刘海 / straight = 齐刘海 / side = 侧分刘海 */
+function drawBangs(c, kind, fy, color) {
+  const col = color || C.hair;
+  const cx = HEAD.cx, cy = HEAD.cy, rx = HEAD.rx, ry = HEAD.ry;
+  const topY = cy - ry - 10;
+
+  // 连续发片：决定了下缘起伏的形状
+  function bangsPath(span, edgeY, amp, waves, tilt) {
+    return function (cc) {
+      const pts = [];
+      // 顶部：一整条绕过去的圆弧，中间没有分缝
+      pts.push([cx - span, edgeY - 30]);
+      pts.push([cx - span * 0.84, topY + 10]);
+      pts.push([cx - span * 0.48, topY - 5]);
+      pts.push([cx - span * 0.16, topY - 11]);
+      pts.push([cx, topY - 13]);
+      pts.push([cx + span * 0.16, topY - 11]);
+      pts.push([cx + span * 0.48, topY - 5]);
+      pts.push([cx + span * 0.84, topY + 10]);
+      pts.push([cx + span, edgeY - 30]);
+      // 下缘：对称余弦波，正中必须是极值（凸或平），绝不能是凹口
+      const N = 18;
+      for (let i = 1; i < N; i++) {
+        const t = i / N;
+        const x = lerp(span, -span, t);
+        const env = 0.85 + 0.15 * Math.sin(Math.PI * t);   // 两端稍收，耳侧不留尖角
+        const y = edgeY + amp * env * Math.cos(t * Math.PI * waves) - tilt * (t - 0.5) * 2;
+        pts.push([cx + x, y]);
+      }
+      smoothLoop(cc, pts);
+    };
+  }
+
+  // 分缕沟壑（bangsStrands）已按"不要太多细节"删除，刘海只留整片 + 花边
+  if (kind === "curly") {
+    // 卷刘海：整片 + 一排连续鼓包（数量减到 5、单个加大，符合"头发分粗"）。
+    // edgeY 是"下缘基准"，数值越大越往下 —— 这里取 fy+8（=166），
+    // 加上 ±4 起伏后最深 170，眼睛顶边 180，留 10px 余量，绝不遮眼。
+    const span = rx + 2;
+    const p = bangsPath(span, fy + 8, 4, 3, 0);
+    yarn(c, p, col, { lightY: cy - ry + 4 });
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const x = cx + lerp(-span + 8, span - 8, t);
+      const r0 = 9 * (0.62 + 0.38 * Math.sin(Math.PI * t));
+      yarn(c, function (cc) { ell(cc, x, fy + 1, r0, r0 * 0.95); }, col, { depth: false, stroke: false });
+    }
+
+  } else if (kind === "straight") {
+    // 齐刘海：下缘很浅的一道弧，取 fy+9（=167），最深 171。
+    // 原来那条装饰发缕也去掉了（属于"细节"）。
+    const span = rx + 7;
+    yarn(c, bangsPath(span, fy + 9, 4, 2, 0), col, { lightY: cy - ry + 4 });
+
+  } else if (kind === "side") {
+    // 侧分：整体仍是一整片（中间无缝），下缘做成一边低一边高的斜扫；
+    // 横扫的那一缕也整体上提到额头，最深 ≈166。
+    const span = rx + 5;
+    yarn(c, bangsPath(span, fy + 9, 4.5, 2, 9), col, { lightY: cy - ry + 4 });
+    const sweep = function (cc) {
+      const pts = [];
+      pts.push([cx - span + 4, fy - 25]);
+      pts.push([cx - span * 0.52, fy - 21]);
+      pts.push([cx - span * 0.14, fy - 11]);
+      pts.push([cx + span * 0.30, fy - 7]);
+      pts.push([cx + span * 0.62, fy - 13]);
+      pts.push([cx + span * 0.74, fy - 23]);
+      pts.push([cx + span * 0.40, fy - 17]);
+      pts.push([cx - span * 0.06, fy - 21]);
+      pts.push([cx - span * 0.56, fy - 35]);
+      smoothLoop(cc, pts);
+    };
+    yarn(c, sweep, shade(col, 0.06), { lightX: cx + 30, lightY: fy - 27, depth: false });
+  }
+}
+
+/** 侧发：贴着脸颊垂下来的两束，每条都是一整片连续的发片（外侧一列点 + 内侧一列点）。 */
+function drawSideLocks(c, kind, len, color) {
+  const col = color || C.hair;
+  const cx = HEAD.cx, rx = HEAD.rx, cy = HEAD.cy;
+  const topY = cy - 50;
+
+  function lockPath(s, bulge, wave, waveN) {
+    return function (cc) {
+      const pts = [];
+      const N = 8;
+      const xOutTop = rx - 4;
+      const xOutBot = rx - 6 + bulge;
+      const xIn = rx - 24;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const x = lerp(xOutTop, xOutBot, t) + wave * Math.sin(t * Math.PI * waveN);
+        pts.push([cx + s * x, lerp(topY, topY + len, t)]);
+      }
+      pts.push([cx + s * (xOutBot - 2), topY + len + 9]);
+      pts.push([cx + s * (xIn + 8), topY + len + 5]);
+      for (let i = N; i >= 0; i--) {
+        const t = i / N;
+        const x = lerp(xIn, xIn + 6, t) + wave * 0.25 * Math.sin(t * Math.PI * waveN);
+        pts.push([cx + s * x, lerp(topY + 12, topY + len - 6, t)]);
+      }
+      smoothLoop(cc, pts);
+    };
+  }
+
+  if (kind === "curly") {
+    // 松软的一束，外侧带 3 个连续卷
+    [-1, 1].forEach(function (s) {
+      yarn(c, lockPath(s, 4, 5.5, 3), s < 0 ? shade(col, 0.07) : col,
+           { lightX: cx + s * (rx - 12), lightY: topY });
+    });
+  } else if (kind === "wavy") {
+    // 发尾外翘的 S 形
+    [-1, 1].forEach(function (s) {
+      const p = function (cc) {
+        const x0 = cx + s * (rx - 6);
+        cc.beginPath();
+        cc.moveTo(x0 - s * 16, topY - 6);
+        cc.quadraticCurveTo(x0 + s * 20, topY + len * 0.34, x0 + s * 4, topY + len * 0.62);
+        cc.quadraticCurveTo(x0 - s * 16, topY + len * 0.86, x0 + s * 22, topY + len + 10);
+        cc.quadraticCurveTo(x0 + s * 26, topY + len - 14, x0 + s * 4, topY + len - 6);
+        cc.quadraticCurveTo(x0 - s * 14, topY + len * 0.70, x0 + s * 2, topY + len * 0.34);
+        cc.quadraticCurveTo(x0 + s * 8, topY + 4, x0 - s * 8, topY - 12);
+        cc.closePath();
+      };
+      yarn(c, p, s < 0 ? shade(col, 0.06) : col, { lightX: cx + s * 70, lightY: topY + 70 });
+    });
+  } else if (kind === "long") {
+    // 长直发：两束贴脸垂下，宽度收窄避免糊住脸
+    [-1, 1].forEach(function (s) {
+      const p = function (cc) {
+        const x0 = cx + s * (rx - 2);
+        cc.beginPath();
+        cc.moveTo(x0 - s * 13, topY - 4);
+        cc.quadraticCurveTo(x0 + s * 14, topY + len * 0.45, x0 + s * 7, topY + len);
+        cc.quadraticCurveTo(x0 + s * 3, topY + len + 12, x0 - s * 10, topY + len + 3);
+        cc.quadraticCurveTo(x0 - s * 4, topY + len * 0.5, x0 - s * 16, topY);
+        cc.closePath();
+      };
+      yarn(c, p, s < 0 ? shade(col, 0.06) : col, { lightX: cx + s * 70, lightY: topY + 100 });
+    });
+  } else if (kind === "bob") {
+    // 蘑菇头的两片厚侧发，下缘圆钝
+    [-1, 1].forEach(function (s) {
+      const p = function (cc) {
+        const pts = [];
+        const N = 5;
+        pts.push([cx + s * (rx - 8), topY + 4]);
+        pts.push([cx + s * (rx + 4), topY + 22]);
+        for (let i = 0; i <= N; i++) {
+          const t = i / N;
+          pts.push([cx + s * (rx + 8 - 6 * t * t), lerp(topY + 40, topY + len, t)]);
+        }
+        pts.push([cx + s * (rx - 12), topY + len + 6]);
+        pts.push([cx + s * (rx - 26), topY + len - 8]);
+        pts.push([cx + s * (rx - 28), topY + 30]);
+        smoothLoop(cc, pts);
+      };
+      yarn(c, p, s < 0 ? shade(col, 0.06) : col, { lightX: cx + s * 76, lightY: topY + 30 });
+    });
+  }
+}
+
+/** 前发：始终画在脸之后 */
+function drawHairFront(c, style) {
+  if (style === "none") return;          // 无头发：刘海和侧发都不画
+  const fy = HEAD.cy - 4;   // 刘海下缘：略高于眼睛
+  switch (style) {
+    case "curly-mid":
+      drawBangs(c, "curly", fy);
+      drawSideLocks(c, "curly", 106, C.hair);
+      break;
+    case "bob":
+      drawBangs(c, "straight", fy);
+      drawSideLocks(c, "bob", 88, C.hair);
+      break;
+    case "bob-curly":
+      drawBangs(c, "curly", fy + 3);
+      drawSideLocks(c, "curly", 92, C.hair);
+      break;
+    case "wavy-mid":
+      drawBangs(c, "side", fy);
+      drawSideLocks(c, "wavy", 112, C.hair);
+      break;
+    case "long":
+      drawBangs(c, "side", fy + 2);
+      drawSideLocks(c, "long", 118, C.hair);
+      break;
+    case "twin":
+      drawBangs(c, "straight", fy);
+      break;
+    case "twin-spiral":
+      drawBangs(c, "curly", fy);
+      break;
+    case "twin-mid":
+      drawBangs(c, "straight", fy);
+      break;
+    case "twin-curly":
+      drawBangs(c, "straight", fy);
+      break;
+    case "twin-short":
+      drawBangs(c, "curly", fy);
+      break;
+    case "pony-mid":
+    case "pony-long":
+    case "pony-floor":
+      drawBangs(c, "side", fy);
+      break;
+    case "side-tail":
+      drawBangs(c, "side", fy);
+      break;
+    case "inbob":
+      drawBangs(c, "straight", fy);
+      drawSideLocks(c, "bob", 78, C.hair);
+      break;
+    case "bun":
+      drawBangs(c, "side", fy);
+      break;
+    case "bun-double":
+      drawBangs(c, "straight", fy);
+      break;
+  }
+}
+
+/* ==========================================================================
+   8. 帽子
+   --------------------------------------------------------------------------
+   顺序刻意排成：帽体 → 加厚翻边 → 绒球/小揪揪，
+   翻边与绒球后画，会自然压在帽体上，层次一次就对。
+   ========================================================================== */
+
+function drawHat(c) {
+  const style = state.hat;
+  if (style === "none") return;
+
+  const cx = HEAD.cx, cy = HEAD.cy, rx = HEAD.rx, ry = HEAD.ry;
+  const capTop = cy - ry;      // 74
+
+  if (style === "bobble") {
+    const topY = capTop - 26;                       // 74−26 = 48
+    const cuffY = cy - 62;                          // 100 翻边上沿
+    const cuffBot = cy - 28;                        // 134 翻边下沿
+    const w = rx + 6;
+
+    /* 帽体下缘一直画到 cuffY+16（=116），**伸进翻边下面 16px**。
+       帽顶 48、帽体两侧覆盖到 116 —— 头发顶约在 y 64~74，
+       所以帽子从 48 就把它整个罩住了，上侧不再冒头发。 */
+    const dome = function (cc) {
+      const pts = [];
+      pts.push([cx - rx + 1, cuffY + 16]);
+      pts.push([cx - rx + 4, topY + 34]);
+      pts.push([cx - rx * 0.55, topY + 4]);
+      pts.push([cx, topY]);
+      pts.push([cx + rx * 0.55, topY + 4]);
+      pts.push([cx + rx - 4, topY + 34]);
+      pts.push([cx + rx - 1, cuffY + 16]);
+      smoothLoop(cc, pts);
+    };
+    yarn(c, dome, C.hat, { lightY: topY + 14 });
+    // 翻边：一整条连续的厚卷边（最后画，把帽体下缘和接缝一起压住）
+    const cuff = function (cc) {
+      const pts = [];
+      const n = 9;
+      pts.push([cx - w, cuffY + 6]);
+      pts.push([cx - w * 0.5, cuffY - 6]);
+      pts.push([cx + w * 0.5, cuffY - 6]);
+      pts.push([cx + w, cuffY + 6]);
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        pts.push([cx + lerp(w, -w, t), cuffBot + 5 * Math.cos(t * Math.PI * 8)]);
+      }
+      smoothLoop(cc, pts);
+    };
+    yarn(c, cuff, C.trim, { lightY: cuffY });
+    // 翻边上的织纹已删除
+    // 帽顶绒球
+    yarn(c, function (cc) {
+      organicLoop(cc, cx, topY - 11, 14, function (a) { return { r: POM.r + 1.4 * Math.sin(a * 3) }; });
+    }, C.trim, { lightX: cx - 4, lightY: topY - 20 });
+  }
+
+  else if (style === "beret") {
+    const bcy = capTop - 14;                        // 60：整体上提 18px，让出眼睛（眼睛顶边 180）
+    const p = function (cc) {
+      const pts = [];
+      pts.push([cx - rx - 16, bcy + 26]);
+      pts.push([cx - rx - 12, bcy - 14]);
+      pts.push([cx - rx * 0.42, bcy - 32]);
+      pts.push([cx + 14, bcy - 32]);
+      pts.push([cx + rx * 0.58, bcy - 26]);
+      pts.push([cx + rx + 16, bcy + 4]);
+      pts.push([cx + rx + 14, bcy + 26]);
+      const n = 8;
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        pts.push([cx + lerp(rx + 14, -rx - 16, t), bcy + 26 + 4 * Math.sin(t * Math.PI * 3)]);
+      }
+      smoothLoop(cc, pts);
+    };
+    yarn(c, p, C.hat, { lightY: bcy - 16 });
+    // 帽口翻边
+    const band = function (cc) {
+      const pts = [];
+      const w = rx + 10;
+      pts.push([cx - w, bcy + 18]);
+      pts.push([cx - w * 0.5, bcy + 13]);
+      pts.push([cx + w * 0.5, bcy + 13]);
+      pts.push([cx + w, bcy + 18]);
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        pts.push([cx + lerp(w, -w, t), bcy + 32 + 3 * Math.cos(t * Math.PI * 4)]);
+      }
+      smoothLoop(cc, pts);
+    };
+    yarn(c, band, C.trim, { lightY: bcy + 14 });
+    // 小揪揪
+    yarn(c, function (cc) {
+      organicLoop(cc, cx + 12, bcy - 34, 12, function (a) { return { r: 8 + Math.sin(a * 3) }; });
+    }, C.hatDeep, { lightX: cx + 8, lightY: bcy - 42 });
+  }
+
+  else if (style === "bucket") {
+    const hcy = capTop - 20;                        // 54：帽冠上移，帽檐压过发顶（y≈64）
+    const crown = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx - rx + 4, hcy + 22);
+      cc.quadraticCurveTo(cx - rx + 6, hcy - 30, cx, hcy - 32);
+      cc.quadraticCurveTo(cx + rx - 6, hcy - 30, cx + rx - 4, hcy + 22);
+      cc.closePath();
+    };
+    yarn(c, crown, C.hat, { lightY: hcy - 14 });
+    const brim = function (cc) { ell(cc, cx, hcy + 24, rx + 26, 19); };
+    yarn(c, brim, C.hat, { lightY: hcy - 4 });
+    const band = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx - rx + 3, hcy + 10);
+      cc.lineTo(cx + rx - 3, hcy + 10);
+      cc.lineTo(cx + rx - 5, hcy + 24);
+      cc.lineTo(cx - rx + 5, hcy + 24);
+      cc.closePath();
+    };
+    yarn(c, band, C.trim, { lightY: hcy + 6 });
+    if (laceOn()) scallops(c, cx - rx + 6, hcy + 26, cx + rx - 6, hcy + 26, 8, 4, C.trim, { push: 2 });
+  }
+
+  else if (style === "bow") {
+    [-1, 1].forEach(function (s) {
+      const bx = cx + s * (rx - 18);                // 265 / 125
+      const by = cy - ry + 26;                      // 100
+      const p = function (cc) {
+        cc.beginPath();
+        cc.moveTo(bx, by);
+        cc.quadraticCurveTo(bx + s * 34, by - 26, bx + s * 30, by + 4);
+        cc.quadraticCurveTo(bx + s * 26, by + 22, bx, by);
+        cc.closePath();
+      };
+      yarn(c, p, C.hat, { lightX: bx - s * 12, lightY: by - 10 });
+      ball(c, bx + s * 3, by + 1, 7, C.hatDeep, { lw: 1.3 });
+    });
+  }
+
+  else if (style === "beanie") {
+    const topY = capTop - 48;                       // 26
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx - rx + 5, cy - 50);
+      cc.quadraticCurveTo(cx - rx + 11, topY + 14, cx + 2, topY);
+      cc.quadraticCurveTo(cx + rx - 6, topY + 18, cx + rx - 5, cy - 50);
+      cc.closePath();
+    };
+    yarn(c, p, C.hat, { lightY: topY + 12 });
+    // 尖顶绒球
+    yarn(c, function (cc) {
+      organicLoop(cc, cx + 2, topY - 10, 12, function (a) { return { r: POM.r + Math.sin(a * 3) }; });
+    }, C.trim, { lightX: cx - 2, lightY: topY - 18 });
+    // 帽檐翻边：一整条连续卷边（上提 12px，与毛线帽一致）
+    const cuffY = cy - 52, cuffBot = cy - 28;       // 110 / 134
+    const w = rx - 4;
+    const cuff = function (cc) {
+      const pts = [];
+      pts.push([cx - w, cuffY + 4]);
+      pts.push([cx - w * 0.5, cuffY - 4]);
+      pts.push([cx + w * 0.5, cuffY - 4]);
+      pts.push([cx + w, cuffY + 4]);
+      for (let i = 0; i <= 9; i++) {
+        const t = i / 9;
+        pts.push([cx + lerp(w, -w, t), cuffBot + 5 * Math.cos(t * Math.PI * 8)]);
+      }
+      smoothLoop(cc, pts);
+    };
+    yarn(c, cuff, C.trim, { lightY: cuffY });
+    // 护耳（跟着上提 12px）
+    [-1, 1].forEach(function (s) {
+      const p2 = function (cc) {
+        cc.beginPath();
+        cc.moveTo(cx + s * (rx - 24), cy - 54);
+        cc.quadraticCurveTo(cx + s * (rx + 4), cy - 8, cx + s * (rx - 22), cy + 22);
+        cc.quadraticCurveTo(cx + s * (rx - 40), cy - 10, cx + s * (rx - 40), cy - 54);
+        cc.closePath();
+      };
+      yarn(c, p2, C.hat, { lightX: cx + s * 60, lightY: 130 });
+    });
+  }
+
+  else if (style === "headband") {
+    // 发箍：头上一道弧带 + 两侧各一个小圆结
+    const yb = cy - ry + 30;                        // 104
+    const band = function (cc) {
+      const pts = [];
+      const N = 9;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const a = Math.PI * (1 - t);
+        pts.push([cx + Math.cos(a) * (rx + 3), yb + Math.sin(a) * 34 - 6]);
+      }
+      for (let i = N; i >= 0; i--) {
+        const t = i / N;
+        const a = Math.PI * (1 - t);
+        pts.push([cx + Math.cos(a) * (rx + 3), yb + Math.sin(a) * 34 + 7]);
+      }
+      smoothLoop(cc, pts);
+    };
+    yarn(c, band, C.hat, { lightY: yb - 14 });
+    [-1, 1].forEach(function (s) {
+      ball(c, cx + s * (rx - 2), yb + 26, 9, C.hatDeep, { lw: 1.5 });
+    });
+  }
+
+  else if (style === "bowler") {
+    // 圆顶礼帽：窄帽檐 + 圆顶帽冠 + 一圈帽带
+    const bcy = capTop - 8;                         // 66
+    const brim = function (cc) { ell(cc, cx, bcy + 34, rx + 12, 15); };
+    yarn(c, brim, C.hat, { lightY: bcy + 20 });
+    const crown = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx - rx + 4, bcy + 34);
+      cc.quadraticCurveTo(cx - rx + 2, bcy - 16, cx, bcy - 22);
+      cc.quadraticCurveTo(cx + rx - 2, bcy - 16, cx + rx - 4, bcy + 34);
+      cc.closePath();
+    };
+    yarn(c, crown, C.hat, { lightY: bcy - 6 });
+    const band = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx - rx + 5, bcy + 16);
+      cc.lineTo(cx + rx - 5, bcy + 16);
+      cc.lineTo(cx + rx - 4, bcy + 30);
+      cc.lineTo(cx - rx + 4, bcy + 30);
+      cc.closePath();
+    };
+    yarn(c, band, C.trim, { lightY: bcy + 16 });
+  }
+
+  else if (style === "cap") {
+    // 棒球帽：圆帽冠 + 前方一片帽檐 + 顶部小扣（整体上移，帽冠压过发顶）
+    const ccy = capTop - 16;                        // 58
+    const crown = function (cc) {
+      cc.beginPath();
+      cc.moveTo(cx - rx + 3, ccy + 46);
+      cc.quadraticCurveTo(cx - rx + 2, ccy - 12, cx + 4, ccy - 18);
+      cc.quadraticCurveTo(cx + rx - 2, ccy - 12, cx + rx - 3, ccy + 46);
+      cc.closePath();
+    };
+    yarn(c, crown, C.hat, { lightY: ccy + 4 });
+    // 帽檐：向前伸出的一片
+    const brim = function (cc) {
+      const pts = [];
+      pts.push([cx - rx + 3, ccy + 46]);
+      pts.push([cx - rx - 8, ccy + 62]);
+      pts.push([cx + rx + 8, ccy + 62]);
+      pts.push([cx + rx - 3, ccy + 46]);
+      smoothLoop(cc, pts);
+    };
+    yarn(c, brim, C.hat, { lightY: ccy + 46 });
+    // 顶部小扣
+    ball(c, cx + 4, ccy - 20, 6, C.hatDeep, { lw: 1.3 });
+  }
+}
+
+/* ==========================================================================
+   9. 上衣
+   ========================================================================== */
+
+/* 所有衣片的公共锚点，集中在这里以便统一校准。
+   全部相对 TORSO 取值 —— 人体比例一改，衣服自动跟着走。 */
+/* 所有衣片的公共锚点。
+   mid = 身体的纵向正中：身体 246 → 356，正中 = 301。
+   上衣下摆与下装上口都落在 mid，这就是"上身 / 下身的分界线在身体中间"。 */
+const SEAM = {
+  bodyTop: TORSO.y - 6,               // 240 领口基准
+  mid:     TORSO.y + TORSO.h / 2,     // 301 上/下装分界线（身体正中）
+  topHem:  TORSO.y + TORSO.h / 2,     // 301 上衣下摆
+  hip:     TORSO.y + TORSO.h / 2      // 301 下装上口
+};
+
+/* 「花边」已成为**附加元素开关**（state.extra.lace）：所有领口 / 袖口 / 衣摆 /
+   裙摆 / 帽檐 / 鞋口的半圆花边都由它统一控制，不再是衣服自带的装饰。 */
+function laceOn() { return !!state.extra.lace; }
+
+function drawTop(c) {
+  if (!topVisible()) return;
+  const style = state.top;
+  const bodyTop = SEAM.bodyTop;
+  const hemY = SEAM.topHem;
+
+  if (style === "tee") {
+    /* 纯色短袖：两片短袖 + 圆领衣身，**没有任何花边**
+       （花边由「花边」附加开关统一决定，衣服本身不自带） */
+    [-1, 1].forEach(function (s) {
+      const p = function (cc) {
+        cc.beginPath();
+        cc.ellipse(CX + s * (TORSO.w / 2 + 3), bodyTop + 36, 25, 27, s * 0.20, 0, TAU);
+        cc.closePath();
+      };
+      yarn(c, p, C.top, { lightX: CX + s * 62, lightY: bodyTop + 22 });
+    });
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x + 1, bodyTop + 12);
+      // 圆领口
+      cc.quadraticCurveTo(CX - 20, bodyTop + 2, CX - 13, bodyTop + 15);
+      cc.quadraticCurveTo(CX, bodyTop + 26, CX + 13, bodyTop + 15);
+      cc.quadraticCurveTo(CX + 20, bodyTop + 2, TORSO.x + TORSO.w - 1, bodyTop + 12);
+      cc.lineTo(TORSO.x + TORSO.w - 1, hemY);
+      cc.lineTo(TORSO.x + 1, hemY);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightY: 252 });
+  }
+
+  else if (style === "vest") {
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x - 1, bodyTop + 14);
+      cc.quadraticCurveTo(CX - 32, bodyTop - 8, CX - 13, bodyTop - 2);
+      cc.quadraticCurveTo(CX, bodyTop + 12, CX + 13, bodyTop - 2);
+      cc.quadraticCurveTo(CX + 32, bodyTop - 8, TORSO.x + TORSO.w + 1, bodyTop + 14);
+      cc.lineTo(TORSO.x + TORSO.w + 1, hemY);
+      cc.lineTo(TORSO.x - 1, hemY);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightY: 262 });
+    if (laceOn()) scallops(c, CX - 17, bodyTop + 4, CX + 17, bodyTop + 4, 4, 4.5, C.trim, { push: -2 });
+    if (laceOn()) scallops(c, TORSO.x - 1, hemY, TORSO.x + TORSO.w + 1, hemY, 6, 5, C.trim, { push: 2 });
+  }
+
+  else if (style === "camisole") {
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x + 3, bodyTop + 22);
+      cc.quadraticCurveTo(CX, bodyTop + 10, TORSO.x + TORSO.w - 3, bodyTop + 22);
+      cc.lineTo(TORSO.x + TORSO.w - 3, hemY);
+      cc.lineTo(TORSO.x + 3, hemY);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightY: 262 });
+    // 细吊带
+    [-1, 1].forEach(function (s) {
+      ink(c, function (cc) {
+        cc.beginPath();
+        cc.moveTo(CX + s * 23, bodyTop + 24);
+        cc.quadraticCurveTo(CX + s * 31, bodyTop - 20, CX + s * 35, bodyTop + 8);
+      }, C.topDeep, 3.4);
+    });
+    if (laceOn()) scallops(c, CX - 46, bodyTop + 20, CX + 46, bodyTop + 20, 6, 5, C.trim, { push: -2 });
+    if (laceOn()) scallops(c, TORSO.x + 3, hemY, TORSO.x + TORSO.w - 3, hemY, 6, 5, C.trim, { push: 2 });
+  }
+
+  else if (style === "striped") {
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x - 1, bodyTop + 12);
+      cc.quadraticCurveTo(CX - 30, bodyTop - 6, CX - 11, bodyTop);
+      cc.quadraticCurveTo(CX, bodyTop + 14, CX + 11, bodyTop);
+      cc.quadraticCurveTo(CX + 30, bodyTop - 6, TORSO.x + TORSO.w + 1, bodyTop + 12);
+      cc.lineTo(TORSO.x + TORSO.w + 1, hemY);
+      cc.lineTo(TORSO.x - 1, hemY);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightY: 262 });
+    // 横条纹：用花边色
+    c.save();
+    p(c);
+    c.clip();
+    c.fillStyle = C.trim;
+    for (let y = bodyTop + 6; y < hemY; y += 20) {
+      c.fillRect(TORSO.x - 4, y, TORSO.w + 8, 9);
+    }
+    c.restore();
+    ink(c, p, rgba(shade(C.top, -0.42), 0.5), 1.8);
+    if (laceOn()) scallops(c, TORSO.x - 1, hemY, TORSO.x + TORSO.w + 1, hemY, 6, 5, C.trim, { push: 2 });
+  }
+
+  else if (style === "puff") {
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x + 2, bodyTop + 16);
+      cc.quadraticCurveTo(CX - 28, bodyTop - 2, CX - 10, bodyTop + 2);
+      cc.quadraticCurveTo(CX, bodyTop + 16, CX + 10, bodyTop + 2);
+      cc.quadraticCurveTo(CX + 28, bodyTop - 2, TORSO.x + TORSO.w - 2, bodyTop + 16);
+      cc.lineTo(TORSO.x + TORSO.w - 2, hemY);
+      cc.lineTo(TORSO.x + 2, hemY);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightY: 262 });
+    // 小翻领
+    const collar = function (cc) {
+      cc.beginPath();
+      cc.moveTo(CX - 21, bodyTop + 4);
+      cc.quadraticCurveTo(CX, bodyTop + 17, CX + 21, bodyTop + 4);
+      cc.quadraticCurveTo(CX + 17, bodyTop + 23, CX, bodyTop + 25);
+      cc.quadraticCurveTo(CX - 17, bodyTop + 23, CX - 21, bodyTop + 4);
+      cc.closePath();
+    };
+    yarn(c, collar, C.trim, { lightY: bodyTop });
+    if (laceOn()) scallops(c, TORSO.x + 2, hemY, TORSO.x + TORSO.w - 2, hemY, 6, 5, C.trim, { push: 2 });
+  }
+
+  else if (style === "sweater") {
+    const p = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x - 5, bodyTop + 20);
+      cc.quadraticCurveTo(CX - 34, bodyTop - 10, CX - 12, bodyTop - 2);
+      cc.quadraticCurveTo(CX, bodyTop + 14, CX + 12, bodyTop - 2);
+      cc.quadraticCurveTo(CX + 34, bodyTop - 10, TORSO.x + TORSO.w + 5, bodyTop + 20);
+      cc.lineTo(TORSO.x + TORSO.w + 5, hemY + 6);
+      cc.lineTo(TORSO.x - 5, hemY + 6);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightY: 262 });
+    // 麻花纹已删除，毛衣只剩整片色块 + 螺纹下摆
+    const rib = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x - 5, hemY - 4);
+      cc.lineTo(TORSO.x + TORSO.w + 5, hemY - 4);
+      cc.lineTo(TORSO.x + TORSO.w + 5, hemY + 6);
+      cc.lineTo(TORSO.x - 5, hemY + 6);
+      cc.closePath();
+    };
+    yarn(c, rib, C.trim, { lightY: hemY });
+  }
+
+  else if (style === "jacket") {
+    /* 敞怀外套：先铺一整片「内衬色」作底，再在上面画左右两片「外套色」前襟，
+       中间留一条缝 —— 缝里露出的就是内衬。外套与内衬各有独立色槽。 */
+    const inner = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x + 2, bodyTop + 14);
+      cc.quadraticCurveTo(CX - 30, bodyTop - 6, CX - 11, bodyTop);
+      cc.quadraticCurveTo(CX, bodyTop + 14, CX + 11, bodyTop);
+      cc.quadraticCurveTo(CX + 30, bodyTop - 6, TORSO.x + TORSO.w - 2, bodyTop + 14);
+      cc.lineTo(TORSO.x + TORSO.w - 2, hemY + 4);
+      cc.lineTo(TORSO.x + 2, hemY + 4);
+      cc.closePath();
+    };
+    yarn(c, inner, C.lining, { lightY: 262 });
+
+    // 左右前襟
+    [-1, 1].forEach(function (s) {
+      const lapel = function (cc) {
+        const xo = s < 0 ? TORSO.x - 2 : TORSO.x + TORSO.w + 2;   // 外侧
+        const xi = s < 0 ? CX - 9 : CX + 9;                       // 内侧（留出中间的缝）
+        cc.beginPath();
+        cc.moveTo(xo, bodyTop + 16);
+        cc.quadraticCurveTo(s < 0 ? CX - 34 : CX + 34, bodyTop - 8,
+                            s < 0 ? CX - 13 : CX + 13, bodyTop - 2);
+        cc.quadraticCurveTo(s < 0 ? CX - 16 : CX + 16, bodyTop + 10, xi, bodyTop + 22);
+        cc.lineTo(xi + s * 3, hemY + 4);
+        cc.lineTo(xo, hemY + 4);
+        cc.closePath();
+      };
+      yarn(c, lapel, C.top, { lightX: CX + s * 40, lightY: 262 });
+      // 翻领
+      const collar = function (cc) {
+        cc.beginPath();
+        cc.moveTo(s < 0 ? CX - 12 : CX + 12, bodyTop + 2);
+        cc.quadraticCurveTo(s < 0 ? CX - 30 : CX + 30, bodyTop - 6,
+                            s < 0 ? TORSO.x + 4 : TORSO.x + TORSO.w - 4, bodyTop + 22);
+        cc.quadraticCurveTo(s < 0 ? CX - 22 : CX + 22, bodyTop + 20,
+                            s < 0 ? CX - 12 : CX + 12, bodyTop + 2);
+        cc.closePath();
+      };
+      yarn(c, collar, C.top, { lightY: bodyTop });
+    });
+  }
+}
+
+/** 领带：附加元素开关。挂在领口正中，由领结 + 下垂的带身组成。 */
+function drawTie(c) {
+  if (!state.extra.tie) return;
+  const topY = SEAM.bodyTop + 16;                 // 256
+  const botY = SEAM.mid - 6;                      // 295
+  // 带身
+  const body = function (cc) {
+    const pts = [];
+    pts.push([CX - 7, topY + 10]);
+    pts.push([CX - 12, botY - 12]);
+    pts.push([CX, botY]);
+    pts.push([CX + 12, botY - 12]);
+    pts.push([CX + 7, topY + 10]);
+    smoothLoop(cc, pts);
+  };
+  yarn(c, body, C.tie, { lightY: topY });
+  // 领结
+  const knot = function (cc) { rr(cc, CX - 9, topY, 18, 15, 6); };
+  yarn(c, knot, C.tieDeep, { lightY: topY });
+}
+
+/** 泡泡袖：只有在「泡泡袖上衣」这款下才长出来；否则勾选框无效 */
+function drawPuffSleeves(c) {
+  if (!state.extra.puffSleeve) return;
+  if (state.top !== "puff") return;
+  if (!topVisible()) return;
+  [-1, 1].forEach(function (s) {
+    const x = CX + s * (TORSO.w / 2 + 4);      // 259 / 131
+    const y = TORSO.y + 34;                    // 300
+    const p = function (cc) {
+      cc.beginPath();
+      cc.ellipse(x, y, 30, 27, s * 0.22, 0, TAU);
+      cc.closePath();
+    };
+    yarn(c, p, C.top, { lightX: x - s * 10, lightY: y - 18 });
+    // 束口
+    ink(c, function (cc) {
+      cc.beginPath();
+      cc.ellipse(x, y + 21, 20, 7, 0, 0, Math.PI);
+    }, rgba(shade(C.top, -0.4), 0.45), 1.6);
+    // 袖口花边
+    if (laceOn()) scallops(c, x - 17, y + 24, x + 17, y + 24, 4, 5, C.trim, { push: 2 });
+  });
+}
+
+/* ==========================================================================
+   10. 下装
+   --------------------------------------------------------------------------
+   全部相对 SEAM.hip = 356（正好是桶底）取长度：
+     短裤   356- 4 = 352   膝上，脚球完整露出
+     短裙   356-14 = 342   更短更外扩
+     背带裤 356+16 = 372   及踝，脚球露在下面
+     长裙   356+24 = 380   盖过脚底（373），脚被下摆裁掉
+     连身裙 356+30 = 386   盖到地面，脚被下摆裁掉
+   脚球底 373、球心 346；下摆长度由 bottomHemY() 统一提供，
+   drawFootwear() 用它决定要不要把脚裁掉。
+   ========================================================================== */
+
+/* ==========================================================================
+   10. 下装 —— 拆成两个函数，用**绘制顺序**表达图层（用户指定）
+   --------------------------------------------------------------------------
+     drawBottoms()  其余款式：画在脚**之前** → 被脚压住（腿"伸进"圆球里）
+     drawSkirts()   长裙 / 百褶伞裙 / 洛丽塔裙 / 连身裙：画在脚**之后** + 裁掉脚
+
+   下摆高度全部落在**脚球顶（319）以上**：这样脚球压在衣服上时不会在球轮廓里
+   咬出缺口（球比腿宽，下摆若低于 319 就会形成两个凹口）。
+   上口一律落在 SEAM.mid = 301（身体正中），与上衣下摆接得上。
+     连身裙 312 < 短裙 350 < 短裤 340 … 背带裤 354 < 长裙 398
+   细节已按要求精简：只保留花边，没有褶皱线、没有中缝、没有鞋带。
+   ========================================================================== */
+
+function drawBottoms(c) {
+  const style = state.bottom;
+  const seam = SEAM.mid;                          // 301
+
+  if (style === "shorts") {
+    const hemY = 318;                              // 停在脚球顶（319）上方 → 球轮廓不被咬出缺口
+    const p = function (cc) { trap(cc, CX, seam - 6, 128, CX, hemY, 148, 12); };
+    yarn(c, p, C.bottom, { lightY: 300 });
+    if (laceOn()) scallops(c, CX - 74, hemY - 1, CX - 6, hemY - 1, 3, 5, C.trim, { push: 2 });
+    if (laceOn()) scallops(c, CX + 6, hemY - 1, CX + 74, hemY - 1, 3, 5, C.trim, { push: 2 });
+    const belt = function (cc) { rr(cc, CX - (TORSO.w + 2) / 2, seam - 6, TORSO.w + 2, 12, 6); };
+    yarn(c, belt, C.bottomDeep, { lightY: seam });
+  }
+
+  else if (style === "skirt") {
+    const hemY = 322;
+    const p = function (cc) { trap(cc, CX, seam - 6, 128, CX, hemY, 168, 14); };
+    yarn(c, p, C.bottom, { lightY: 300 });
+    if (laceOn()) scallops(c, CX - 78, hemY - 1, CX + 78, hemY - 1, 9, 5.5, C.trim, { push: 3 });
+    const belt = function (cc) { rr(cc, CX - (TORSO.w + 2) / 2, seam - 7, TORSO.w + 2, 12, 6); };
+    yarn(c, belt, C.bottomDeep, { lightY: seam });
+  }
+
+  else if (style === "overalls") {
+    /* 分支已废弃：背带裤整项删除，保留空壳只为不改变其他 else-if 链的走向 */
+  }
+}
+
+/** 长款下装（长裙 / 百褶伞裙 / 洛丽塔裙 / 连身裙）：画在脚之后，并把脚整只裁掉
+ *  —— 这几款是唯一"去掉脚"的款式（用户确认）。三种裙型各用一条轮廓：
+ *      skirt-long 钟形 / skirt-pleat 百褶伞形 / skirt-puff 洛丽塔蓬松形 */
+function drawSkirts(c) {
+  const style = state.bottom;
+  const seam = SEAM.mid;                          // 301
+
+  if (style === "skirt-long" || style === "skirt-pleat" || style === "skirt-puff") {
+    const hemY = 384;
+    const wTop = 128;
+    const wHem = style === "skirt-puff" ? 182 : (style === "skirt-pleat" ? 164 : 158);
+    /* 三种裙型：
+       · skirt-long  钟形 + 平整圆滑下摆（不做波浪）
+       · skirt-pleat 同样钟形 + 平整下摆 + **JK 式竖向褶线**
+       · skirt-puff  洛丽塔蓬松形（自带一圈荷叶边） */
+    const path = style === "skirt-puff"
+      ? puffPath(CX, seam - 6, wTop, hemY, wHem, 15)
+      : skirtPathFlat(CX, seam - 6, wTop, hemY, wHem);
+    yarn(c, path, C.bottom, { lightY: 300 });
+
+    // 折痕全部裁在裙形内部，绝不溢出轮廓
+    if (style === "skirt-pleat") {
+      c.save();
+      path(c);
+      c.clip();
+      drawJKPleats(c, CX, seam - 6, wTop, hemY, wHem, 9);
+      c.restore();
+    }
+    // 花边：洛丽塔裙保留荷叶边；两条长裙下摆平整，不叠加半圆花边
+    if (style === "skirt-puff") {
+      if (laceOn()) scallops(c, CX - wHem / 2 + 8, hemY + 11, CX + wHem / 2 - 8, hemY + 11, 11, 6, C.trim, { push: -4 });
+    }
+    const belt = function (cc) { rr(cc, CX - (TORSO.w + 2) / 2, seam - 7, TORSO.w + 2, 12, 6); };
+    yarn(c, belt, C.bottomDeep, { lightY: seam });
+  }
+
+  else if (style === "dress" || style === "dress-layered") {
+    const bodiceTop = SEAM.bodyTop + 2;
+    const overY = seam - 4;                        // 297
+    const hemY = 388;
+    const skirt = skirtPathFlat(CX, overY, 128, hemY, 168);
+    yarn(c, skirt, C.bottom, { lightY: 300 });
+    if (laceOn()) scallops(c, CX - 74, hemY + 3, CX + 74, hemY + 3, 11, 5.5, C.trim, { push: -3 });
+
+    // 胸衣
+    const bodice = function (cc) {
+      cc.beginPath();
+      cc.moveTo(TORSO.x + 5, bodiceTop + 18);
+      cc.quadraticCurveTo(CX - 28, bodiceTop - 2, CX - 12, bodiceTop + 4);
+      cc.quadraticCurveTo(CX, bodiceTop + 18, CX + 12, bodiceTop + 4);
+      cc.quadraticCurveTo(CX + 28, bodiceTop - 2, TORSO.x + TORSO.w - 5, bodiceTop + 18);
+      cc.lineTo(TORSO.x + TORSO.w - 3, seam + 8);
+      cc.lineTo(TORSO.x + 3, seam + 8);
+      cc.closePath();
+    };
+    yarn(c, bodice, C.bottom, { lightY: 252 });
+    if (laceOn()) scallops(c, CX - 20, bodiceTop + 6, CX + 20, bodiceTop + 6, 5, 5, C.trim, { push: -2 });
+  }
+}
+
+/** 背带：两条**竖向拉长的圆角长条**（像两个拉长、微微加宽的眼睛），
+ *  没有扣子、没有弯带。叠在上衣之上（最上层）。由「背带」开关控制。
+ *  上端取到 bodyTop+2（= 242，桶顶 246 之上一小截），下端 311 ——
+ *  上端比上衣高、下端比上衣长，整体长度刚好，不会糊到脸上。 */
+function drawStraps(c) {
+  if (!state.extra.straps) return;
+
+  const y0 = SEAM.bodyTop + 2;                    // 242
+  const y1 = SEAM.topHem + 10;                    // 311
+  const h = y1 - y0;                              // 69
+  const w = 13;                                   // 细长
+  const dx = 27;                                  // 与眼睛平行（眼睛在 CX ± 27）
+
+  [-1, 1].forEach(function (s) {
+    const x = CX + s * dx;
+    // 圆角半径 = w/2 → 上下都是圆头，就是"拉长的眼睛"
+    const p = function (cc) { rr(cc, x - w / 2, y0, w, h, w / 2); };
+    yarn(c, p, C.bottom, { lightX: x - 5, lightY: y0 + 8 });
+  });
+}
+
+/* 围裙已按需求整项删除（drawApron 函数、开关、色槽、预设字段全部移除） */
+
+/* ==========================================================================
+   11. 总装
+   --------------------------------------------------------------------------
+   每一段都用 part() 包起来：任何一段出问题都只是那一段不画，
+   不会让整张图从这里往后全部空白。出错的段落会记进 ISSUES 并显示在页面上。
+
+   图层顺序（由下到上，用户指定）：
+     后发 → 身体 → 裤子/短裙 → 脚 → 长短裙 → 头 → 五官 → 前发 → 帽子 →
+     上衣 → 泡泡袖 → 领带 → 手 → 背带
+
+   两条关键夹层：
+   · 帽子必须盖住头发、前发必须盖住脸，所以头 / 五官 / 前发 / 帽子
+     夹在"长短裙"与"上衣"之间，不影响主干顺序。
+   · 手在最上两层 —— 手球顶那点越界会压在帽子之上，不会盖到脸。
+   ========================================================================== */
+
+/** 参数横带：勾选"打印参数"后，在小人**阴影下方**写出当前全部配置与颜色。
+ *  画在 FIG_DY 位移之外（画布绝对坐标），所以坐标从 y = 470 起。
+ *  排版：标题行 + 4 个圆角色块（款式）+ 每行 4 个"色点 + 名称 + 色值"的组件。 */
+const PARAM_TOP = 472;
+
+/** 亮度判据：色块底太亮时用深色字，太暗时用白字 */
+function readableOn(hex) {
+  const c = hex2rgb(hex);
+  const lum = (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) / 255;
+  return lum > 0.62 ? "#3b332c" : "#ffffff";
+}
+
+/** 用色槽自身的颜色写字；这个颜色太浅（比如花边白）时压暗一点以保证可读 */
+function inkOf(hex) {
+  const c = hex2rgb(hex);
+  const lum = (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) / 255;
+  return lum > 0.66 ? shade(hex, -0.45) : hex;
+}
+
+function drawParams(c) {
+  if (!state.extra.printParams) return;
+  const find = function (list, key) {
+    for (let i = 0; i < list.length; i++) { if (list[i][0] === key) return list[i][1]; }
+    return key;
+  };
+  const extras = EXTRA_SLOTS.filter(function (e) { return state.extra[e[0]]; })
+                             .map(function (e) { return e[1]; });
+  const cfg = [
+    "发型 " + find(OPTIONS.hair, state.hair),
+    "头部 " + find(OPTIONS.hat, state.hat),
+    "上衣 " + find(OPTIONS.top, state.top),
+    "下装 " + find(OPTIONS.bottom, state.bottom)
+  ];
+  if (extras.length) cfg.push("附加 " + extras.join("·"));
+
+  const FONT = '"PingFang SC", "Microsoft YaHei", -apple-system, sans-serif';
+  const M = 22;                                   // 左右留白
+  const CW = W - M * 2;                           // 内容宽 346
+
+  c.save();
+  c.textBaseline = "middle";
+  c.textAlign = "center";
+
+  // ---- 标题 ----
+  let y = PARAM_TOP;
+  c.fillStyle = "rgba(70,62,55,0.95)";
+  c.font = "bold 15px " + FONT;
+  c.fillText("搭 配 参 数", CX, y + 8);
+  y += 22;
+
+  // ---- 圆角色块：款式名（每行 4 个）----
+  const perRow = 4;
+  const gap = 7;
+  const bw = (CW - gap * (perRow - 1)) / perRow;
+  const bh = 22;
+  for (let i = 0; i < cfg.length; i += perRow) {
+    const row = cfg.slice(i, i + perRow);
+    for (let k = 0; k < row.length; k++) {
+      const x = M + k * (bw + gap);
+      const p = function (cc) { rr(cc, x, y, bw, bh, 8); };
+      yarn(c, p, C.skin, { depth: false, stroke: false });
+      ink(c, p, "rgba(120,108,96,0.45)", 1.2);
+      c.fillStyle = "rgba(60,52,46,0.95)";
+      c.font = "bold 12px " + FONT;
+      c.fillText(row[k], x + bw / 2, y + bh / 2 + 0.5);
+    }
+    y += bh + gap;
+  }
+  y += 3;
+
+  // ---- 色块组件：每行 4 个「色点 + 名称 + 色值」 ----
+  const cw = (CW - gap * (perRow - 1)) / perRow;
+  const ch = 28;
+  for (let i = 0; i < COLOR_SLOTS.length; i += perRow) {
+    const row = COLOR_SLOTS.slice(i, i + perRow);
+    for (let k = 0; k < row.length; k++) {
+      const s = row[k];
+      const hex = String(state.colors[s[0]]);
+      const x = M + k * (cw + gap);
+      // 底板
+      const bgp = function (cc) { rr(cc, x, y, cw, ch, 8); };
+      yarn(c, bgp, "#ffffff", { depth: false, stroke: false });
+      ink(c, bgp, "rgba(120,108,96,0.40)", 1.2);
+      // 色点（用该槽自己的颜色）
+      const dot = function (cc) { ell(cc, x + 12, y + ch / 2, 7.5, 7.5); };
+      yarn(c, dot, hex, { depth: false, stroke: false });
+      ink(c, dot, "rgba(0,0,0,0.18)", 1.0);
+      // 名称 + 色值：都用该色槽自己的颜色，并加粗（短名，保证不溢出）
+      const fc = inkOf(hex);
+      c.textAlign = "left";
+      c.fillStyle = fc;
+      c.font = "bold 9.5px " + FONT;
+      c.fillText(s[3] || s[1], x + 23, y + 9);
+      c.fillStyle = fc;
+      c.font = "bold 8.5px ui-monospace, Consolas, monospace";
+      c.fillText(hex.toUpperCase(), x + 23, y + 20);
+      c.textAlign = "center";
+    }
+    y += ch + gap;
+  }
+  c.restore();
+}
+
+function drawGroundShadow(c) {
+  if (state.extra.transparent) return;
+  const gy = SOLE_Y + 16;
+  c.save();
+  const g = c.createRadialGradient(CX, gy, 4, CX, gy, 120);
+  g.addColorStop(0, "rgba(96,78,60,0.20)");
+  g.addColorStop(0.55, "rgba(96,78,60,0.08)");
+  g.addColorStop(1, "rgba(96,78,60,0)");
+  c.fillStyle = g;
+  ell(c, CX, gy, 120, 19);
+  c.fill();
+  c.restore();
+}
+
+const drawHairBackS = part("后发",   function (c) { drawHairBack(c, state.hair); });
+const drawTorsoS    = part("身体",   drawTorso);
+const drawBottomsS  = part("下装",   drawBottoms);
+const drawFootwearS = part("脚",     drawFootwear);
+const drawSkirtsS    = part("裙装",   drawSkirts);
+const drawTopS      = part("上衣",   drawTop);
+const drawPuffsS    = part("泡泡袖", drawPuffSleeves);
+const drawStrapsS   = part("背带",   drawStraps);
+const drawHeadS     = part("头",     drawHead);
+const drawFaceS     = part("五官",   drawFace);
+const drawHairFrS   = part("前发",   function (c) { drawHairFront(c, state.hair); });
+const drawHandsS    = part("手",     drawHands);
+const drawTieS      = part("领带",   drawTie);
+const drawHatS      = part("帽子",   drawHat);
+
+function drawScene(c) {
+  computePalette();
+  c.save();
+  c.clearRect(0, 0, W, H);
+
+  if (!state.extra.transparent) {
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#fdfbf8");
+    bg.addColorStop(1, "#f4efe7");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+  }
+
+  // 阴影跟着小人一起位移，所以放在 translate 之内
+  c.save();
+  c.translate(0, FIG_DY);
+  try { drawGroundShadow(c); } catch (e) { noteIssue("地面阴影", e); }
+  c.restore();
+
+  /* 小人整体上移 FIG_DY：勾选打印参数后画布加高，底部要留出参数横带。
+     这里用一次 translate 统一位移，避免逐条改几十个 y 坐标；
+     不打印参数时 FIG_DY = 0，画面与原来完全一致。 */
+  c.save();
+  c.translate(0, FIG_DY);
+
+  drawHairBackS(c);
+  // ===== 图层顺序（用户指定，由下到上）=====
+  //   身体 → 裤子类 → 脚 → 长短裙 → 上衣 → 手 → 背带（最上）
+  // 头 / 五官 / 前发 / 帽子夹在"长短裙"与"上衣"之间：
+  //   帽子必须盖住头发；而手在最上两层，所以手会压在帽子之上。
+  drawTorsoS(c);        // 身体（已按上下两段上色）
+  drawBottomsS(c);      // 裤子 / 短裙（不含长裙）
+  drawFootwearS(c);     // 脚 / 鞋
+  drawSkirtsS(c);       // 长短裙（钟形/伞形/蓬松形），含裁掉脚
+  drawHeadS(c);         // 头
+  drawFaceS(c);         // 五官
+  drawHairFrS(c);       // 前发（必须压在脸之上）
+  drawHatS(c);          // 帽子（压住头发）
+  drawTopS(c);          // 上衣
+  drawPuffsS(c);        // 泡泡袖属于上衣
+  drawTieS(c);          // 领带（附加元素）
+  drawHandsS(c);        // 手
+  drawStrapsS(c);       // 背带（最上层）
+  c.restore();
+
+  // 参数横带画在位移之外（画布绝对坐标）
+  try { drawParams(c); } catch (e) { noteIssue("参数", e); }
+
+  c.restore();
+}
+
+/* ==========================================================================
+   12. 渲染管线
+   ========================================================================== */
+
+const pad = document.getElementById("pad");
+const pctx = pad.getContext("2d");
+
+let renderQueued = false;
+let frameAcc = 0, frameCount = 0;
+const fpsEl = document.getElementById("fps");
+
+function render() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(function () {
+    renderQueued = false;
+    const t0 = performance.now();
+    try {
+      drawScene(pctx);
+    } catch (e) {
+      noteIssue("主画面", e);
+      reportIssues(1, 0);
+    }
+    const dt = performance.now() - t0;
+    frameAcc += dt; frameCount++;
+    if (frameCount % 12 === 0) {
+      fpsEl.textContent = Math.round(frameAcc / frameCount) + " ms";
+      frameAcc = 0; frameCount = 0;
+    }
+  });
+}
+
+/** 把 pad 的显示尺寸对齐到实际像素，避免糊。
+ *  预览框 CSS 高度按 FIG_H 算（不含参数横带），所以 scale 用 FIG_H —— 这样
+ *  勾选"打印参数"时画布加高，但小人本身的大小不变，只是底部多了参数带。 */
+function fitPad() {
+  const rect = pad.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = Math.round(rect.width * dpr) || W;
+  const h = Math.round(rect.height * dpr) || FIG_H;
+  if (pad.width !== w || pad.height !== h) {
+    pad.width = w;
+    pad.height = h;
+  }
+  const s = pad.width / W;
+  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.clearRect(0, 0, pad.width, pad.height);
+  pctx.setTransform(s, 0, 0, s, 0, 0);
+}
+
+function renderAll() {
+  fitPad();
+  try {
+    drawScene(pctx);
+  } catch (e) {
+    noteIssue("主画面", e);
+  }
+}
+
+/* ==========================================================================
+   13. 缩略图：所有选项按钮都用真实绘制
+   ========================================================================== */
+
+const thumbState = {
+  hair: DEFAULT_STATE.hair,
+  hat: DEFAULT_STATE.hat,
+  top: DEFAULT_STATE.top,
+  bottom: DEFAULT_STATE.bottom,
+  extra: Object.assign({ transparent: false }, DEFAULT_STATE.extra),
+  colors: Object.assign({}, DEFAULT_STATE.colors)
+};
+
+const realState = state;
+
+/** 缩略图：只显示小人本身（FIG_H = 520 高），不含底部的参数横带 */
+function drawThumb(canvas, mutate) {
+  // 临时把 state 切换到缩略图配置
+  const saved = snapshot(realState);
+  applyState(realState, thumbState);
+  mutate(realState);
+
+  const c = canvas.getContext("2d");
+  const s = canvas.width / W;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(s, 0, 0, s, 0, 0);
+  c.beginPath();
+  c.rect(0, 0, W, canvas.height / s);
+  c.clip();
+
+  try {
+    drawScene(c);
+  } finally {
+    applyState(realState, saved);
+  }
+}
+
+function snapshot(src) {
+  return {
+    hair: src.hair, hat: src.hat, top: src.top, bottom: src.bottom,
+    extra: Object.assign({}, src.extra),
+    colors: Object.assign({}, src.colors)
+  };
+}
+function applyState(dst, src) {
+  dst.hair = src.hair; dst.hat = src.hat; dst.top = src.top; dst.bottom = src.bottom;
+  dst.extra = Object.assign({ transparent: false }, src.extra);
+  dst.colors = Object.assign({}, src.colors);
+}
+
+/* ==========================================================================
+   14. 构建界面
+   ========================================================================== */
+
+function makeOpt(label, pressed, onClick) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "opt";
+  b.setAttribute("aria-pressed", pressed ? "true" : "false");
+  const cv = document.createElement("canvas");
+  const DPR = 2;
+  cv.width = 40 * DPR;
+  cv.height = 54 * DPR;
+  b.appendChild(cv);
+  const span = document.createElement("span");
+  span.textContent = label;
+  b.appendChild(span);
+  b.addEventListener("click", onClick);
+  return { el: b, canvas: cv };
+}
+
+const ui = { hair: [], hat: [], top: [], bottom: [], extra: {}, color: {}, preset: [] };
+
+function buildOpts(hostId, list, field, store) {
+  const host = document.getElementById(hostId);
+  list.forEach(function (o) {
+    const it = makeOpt(o[1], state[field] === o[0], function () {
+      state[field] = o[0];
+      saveState(); syncUI(); render();
+    });
+    host.appendChild(it.el);
+    store.push({ key: o[0], it: it });
+  });
+}
+
+function buildExtra() {
+  const host = document.getElementById("g-extra");
+  EXTRA_SLOTS.forEach(function (e) {
+    const lab = document.createElement("label");
+    lab.className = "tog";
+    const inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.checked = !!state.extra[e[0]];
+    const box = document.createElement("span");
+    box.className = "box";
+    const tx = document.createElement("span");
+    tx.className = "tog-label";
+    tx.textContent = e[1];
+    lab.appendChild(inp); lab.appendChild(box); lab.appendChild(tx);
+    inp.addEventListener("change", function () {
+      state.extra[e[0]] = inp.checked;
+      saveState();
+      render();
+      refreshThumbs();
+    });
+    host.appendChild(lab);
+    ui.extra[e[0]] = inp;
+  });
+}
+
+function buildColors() {
+  const host = document.getElementById("g-color");
+  COLOR_SLOTS.forEach(function (s) {
+    const lab = document.createElement("label");
+    lab.className = "swatch";
+    const inp = document.createElement("input");
+    inp.type = "color";
+    inp.value = state.colors[s[0]];
+    inp.id = "c-" + s[0];
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = s[1];
+    const hx = document.createElement("span");
+    hx.className = "hx";
+    hx.textContent = state.colors[s[0]];
+    meta.appendChild(nm); meta.appendChild(hx);
+    lab.appendChild(inp); lab.appendChild(meta);
+    inp.addEventListener("input", function () {
+      state.colors[s[0]] = inp.value;
+      hx.textContent = inp.value;
+      saveState();
+      render();
+      scheduleThumbs();
+    });
+    host.appendChild(lab);
+    ui.color[s[0]] = { input: inp, hex: hx };
+  });
+}
+
+function buildPresets() {
+  const host = document.getElementById("g-preset");
+  PRESETS.forEach(function (p) {
+    const it = makeOpt(p.name, false, function () {
+      Object.keys(p.c).forEach(function (k) { state.colors[k] = p.c[k]; });
+      Object.keys(p.o).forEach(function (k) {
+        if (k in state.extra) state.extra[k] = p.o[k];
+        else state[k] = p.o[k];
+      });
+      saveState();
+      syncUI();
+      render();
+      refreshThumbs();
+      toast("已套用「" + p.name + "」");
+    });
+    host.appendChild(it.el);
+    ui.preset.push({ key: p.name, it: it });
+  });
+}
+
+/* ---------- 同步 ---------- */
+
+function syncUI() {
+  [["hair", ui.hair], ["hat", ui.hat], ["top", ui.top], ["bottom", ui.bottom]].forEach(function (pair) {
+    const cur = state[pair[0]];
+    pair[1].forEach(function (r) {
+      r.it.el.setAttribute("aria-pressed", r.key === cur ? "true" : "false");
+    });
+  });
+  EXTRA_SLOTS.forEach(function (e) {
+    if (ui.extra[e[0]]) ui.extra[e[0]].checked = !!state.extra[e[0]];
+  });
+  const tTrans = document.getElementById("t-transparent");
+  if (tTrans) tTrans.checked = !!state.extra.transparent;
+  const tParams = document.getElementById("t-printparams");
+  if (tParams) tParams.checked = !!state.extra.printParams;
+  COLOR_SLOTS.forEach(function (s) {
+    const r = ui.color[s[0]];
+    if (r) { r.input.value = state.colors[s[0]]; r.hex.textContent = state.colors[s[0]]; }
+  });
+  document.getElementById("export-hint").innerHTML =
+    "导出为 <b>1560 × 2640</b> PNG" +
+    (state.extra.transparent ? "，背景透明。" : "，带米白背景。") +
+    (state.extra.printParams ? "底部带参数文字。" : "") +
+    "完全本地绘制，无需联网。";
+}
+
+/* ---------- 缩略图刷新（防抖） ---------- */
+
+let thumbTimer = 0;
+function scheduleThumbs() {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(refreshThumbs, 140);
+}
+
+function refreshThumbs() {
+  const base = snapshot(state);
+  applyState(thumbState, base);
+
+  ui.hair.forEach(function (r) {
+    drawThumb(r.it.canvas, function (st) { st.hair = r.key; });
+  });
+  ui.hat.forEach(function (r) {
+    drawThumb(r.it.canvas, function (st) { st.hat = r.key; });
+  });
+  ui.top.forEach(function (r) {
+    drawThumb(r.it.canvas, function (st) {
+      st.top = r.key;
+      if (st.bottom === "dress") st.bottom = "skirt";
+    });
+  });
+  ui.bottom.forEach(function (r) {
+    drawThumb(r.it.canvas, function (st) { st.bottom = r.key; });
+  });
+  ui.preset.forEach(function (r) {
+    const p = PRESETS.filter(function (x) { return x.name === r.key; })[0];
+    if (!p) return;
+    drawThumb(r.it.canvas, function (st) {
+      Object.keys(p.c).forEach(function (k) { st.colors[k] = p.c[k]; });
+      Object.keys(p.o).forEach(function (k) {
+        if (k in st.extra) st.extra[k] = p.o[k];
+        else st[k] = p.o[k];
+      });
+    });
+  });
+}
+
+/* ==========================================================================
+   15. 导出
+   ========================================================================== */
+
+const EXPORT_SCALE = 4;
+
+function exportPNG() {
+  const btn = document.getElementById("b-export");
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = "绘制中…";
+
+  setTimeout(function () {
+    let cv = null;
+    try {
+      cv = document.createElement("canvas");
+      cv.width = W * EXPORT_SCALE;
+      cv.height = H * EXPORT_SCALE;
+      const c = cv.getContext("2d");
+      c.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
+      drawScene(c);
+    } catch (err) {
+      console.error(err);
+      toast("导出失败：" + ((err && err.message) ? err.message : err));
+      btn.disabled = false;
+      btn.textContent = old;
+      return;
+    }
+
+    cv.toBlob(function (blob) {
+      if (!blob) {
+        toast("导出失败：浏览器没有返回图片数据");
+        btn.disabled = false;
+        btn.textContent = old;
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "钩织小人偶_" + stamp() + ".png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast("已导出 " + cv.width + " × " + cv.height + " PNG");
+      btn.disabled = false;
+      btn.textContent = old;
+    }, "image/png");
+  }, 30);
+}
+
+function stamp() {
+  const d = new Date();
+  const p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" +
+         p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+/* ---------- 随机 / 复位 ---------- */
+
+function randomize() {
+  const pick = function (a) { return a[Math.floor(Math.random() * a.length)][0]; };
+  state.hair = pick(OPTIONS.hair);
+  state.hat = pick(OPTIONS.hat);
+  state.top = pick(OPTIONS.top);
+  state.bottom = pick(OPTIONS.bottom);
+
+  const pal = ["#d4443c", "#e8917f", "#a97fd0", "#c9a7d6", "#93b096", "#a9773f",
+               "#b98a55", "#8aa9da", "#f6bcc4", "#f0d9a8", "#7fb3ae", "#d98f9a"];
+  const R = function () { return pal[Math.floor(Math.random() * pal.length)]; };
+  state.colors.skin = "#f6ecdd";
+  state.colors.trim = "#fdf8f2";
+  state.colors.eye = "#4a3628";
+  state.colors.mouth = "#b8846b";
+  state.colors.blush = Math.random() < 0.5 ? "#efa696" : "#f0a89b";
+  state.colors.hair = R();
+  state.colors.hat = R();
+  state.colors.top = R();
+  state.colors.bottom = R();
+  state.colors.shoe = R();
+
+  state.extra.straps = Math.random() < 0.4;
+  state.extra.puffSleeve = Math.random() < 0.35;
+  state.extra.shoes = Math.random() < 0.4;
+
+  saveState();
+  syncUI();
+  render();
+  refreshThumbs();
+  toast("随机搭配好了");
+}
+
+function resetAll() {
+  const keepTransparent = !!state.extra.transparent;   // 导出选项不属于"搭配"，复位时保留
+  applyState(state, DEFAULT_STATE);
+  state.extra.transparent = keepTransparent;
+  saveState();
+  syncUI();
+  render();
+  refreshThumbs();
+  toast("已恢复初始搭配");
+}
+
+/* ---------- toast ---------- */
+
+let toastTimer = 0;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove("on"); }, 1900);
+}
+
+/* ==========================================================================
+   16. 启动
+   ========================================================================== */
+
+function init() {
+  // 透明背景属于「导出选项」，不参与 localStorage 记忆，每次打开都从带背景开始
+  state.extra.transparent = false;
+
+  loadState();
+  // 画布高度取决于是否打印参数：必须在任何绘制之前定好
+  layoutCanvas();
+  pad.setAttribute("height", H);
+  computePalette();
+
+  buildPresets();
+  buildOpts("g-hair", OPTIONS.hair, "hair", ui.hair);
+  buildOpts("g-hat", OPTIONS.hat, "hat", ui.hat);
+  buildOpts("g-top", OPTIONS.top, "top", ui.top);
+  buildOpts("g-bottom", OPTIONS.bottom, "bottom", ui.bottom);
+  buildExtra();
+  buildColors();
+
+  document.getElementById("t-transparent").checked = false;
+  syncUI();
+
+  document.getElementById("t-transparent").addEventListener("change", function () {
+    state.extra.transparent = this.checked;
+    render();
+    syncUI();
+  });
+
+  document.getElementById("t-printparams").addEventListener("change", function () {
+    state.extra.printParams = this.checked;
+    layoutCanvas();                 // 先改画布高度与位移，再重绘
+    pad.setAttribute("height", H);  // 让 CSS 的 aspect-ratio 跟着变
+    saveState();
+    renderAll();
+    refreshThumbs();
+    syncUI();
+  });
+
+  document.getElementById("b-export").addEventListener("click", exportPNG);
+  document.getElementById("b-random").addEventListener("click", randomize);
+  document.getElementById("b-reset").addEventListener("click", resetAll);
+
+  window.addEventListener("resize", function () { render(); });
+
+  // 等布局稳定后再算尺寸并画缩略图
+  requestAnimationFrame(function () {
+    renderAll();
+    refreshThumbs();
+    // 全组合自检：任何一个款式画不出来都会在页面上报出来，不用靠肉眼找
+    setTimeout(selfTest, 60);
+  });
+}
+
+/* ==========================================================================
+   自检：把每个发型 × 每个头饰 × 每个上衣 × 每个下装都真画一遍。
+   任何一段抛异常都会被 part() 记进 ISSUES，这里再读出来显示。
+   只画小尺寸画布，跑一轮几十毫秒，只在启动时执行一次。
+   ========================================================================== */
+
+function selfTest() {
+  const saved = snapshot(state);
+  ISSUES.length = 0;
+
+  const cv = document.createElement("canvas");
+  cv.width = 195;
+  cv.height = 260;
+  const c = cv.getContext("2d");
+  const sc = cv.width / W;
+  c.setTransform(sc, 0, 0, sc, 0, 0);
+
+  const combos = [];
+  OPTIONS.hair.forEach(function (h) { combos.push({ hair: h[0] }); });
+  OPTIONS.hat.forEach(function (h) { combos.push({ hat: h[0] }); });
+  OPTIONS.top.forEach(function (t) { combos.push({ top: t[0] }); });
+  OPTIONS.bottom.forEach(function (b) { combos.push({ bottom: b[0] }); });
+  OPTIONS.bottom.forEach(function (b) {
+    combos.push({ bottom: b[0], top: "puff", extra: { puffSleeve: true, straps: true, shoes: true } });
+  });
+
+  const total = combos.length;
+  let ran = 0;
+  combos.forEach(function (combo) {
+    applyState(state, saved);
+    if (combo.hair) state.hair = combo.hair;
+    if (combo.hat) state.hat = combo.hat;
+    if (combo.top) state.top = combo.top;
+    if (combo.bottom) state.bottom = combo.bottom;
+    if (combo.extra) {
+      Object.keys(combo.extra).forEach(function (k) { state.extra[k] = combo.extra[k]; });
+    }
+    try { drawScene(c); ran++; } catch (e) { noteIssue("组合", e); }
+  });
+
+  applyState(state, saved);
+  renderAll();
+  refreshThumbs();
+  reportIssues(total, ran);
+}
+
+/** 有问题就弹一块红色面板；没问题就自动隐藏，不打扰 */
+function reportIssues(total, ran) {
+  let el = document.getElementById("diag");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "diag";
+    el.className = "diag";
+    document.body.appendChild(el);
+    el.addEventListener("click", function () { el.remove(); });
+  }
+  if (ISSUES.length === 0) {
+    el.remove();
+    return;
+  }
+  let count = 0;
+  const lines = ISSUES.map(function (it) {
+    count += it.n;
+    return "<li><b>" + it.label + "</b>（" + it.n + " 次）：<code>" + it.msg + "</code></li>";
+  });
+  el.innerHTML =
+    "<h3>有 " + count + " 处绘制失败，已跳过并继续画其余部分</h3>" +
+    "<p>自检跑了 " + total + " 种组合，成功 " + ran + " 种。点击本面板可关闭。</p><ul>" +
+    lines.slice(0, 12).join("") +
+    "</ul>";
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+
+})();
+</script>
+</body>
+</html>

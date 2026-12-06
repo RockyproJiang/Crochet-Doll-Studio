@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Q版人偶换装小游戏</title>
+    <!-- 引入 html2canvas 用于导出图片 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            /* 默认颜色变量 */
+            --skin-color: #fce4d6;
+            --outfit-color: #ff9a9e;
+            --hair-color: #f7d060;
+            --hat-color: #a8e6cf;
+            --outfit-detail-color: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+
+        .app-container {
+            display: flex;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+            max-width: 900px;
+            width: 90%;
+        }
+
+        /* 画布区 */
+        .canvas-area {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #fdfdfd;
+            padding: 40px;
+            border-right: 2px dashed #eee;
+        }
+
+        #avatar-container {
+            position: relative;
+            width: 240px;
+            height: 340px;
+        }
+
+        /* 基础人偶 - 头部 */
+        .body-head {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: var(--skin-color);
+            border-radius: 50%;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            box-shadow: inset -5px -5px 10px rgba(0,0,0,0.05);
+        }
+        
+        /* 面部五官 */
+        .eyes { position: absolute; top: 40px; width: 100%; display: flex; justify-content: center; gap: 30px; }
+        .eye { width: 8px; height: 8px; background: #333; border-radius: 50%; }
+        .blush { position: absolute; top: 55px; width: 100%; display: flex; justify-content: center; gap: 50px; }
+        .blush div { width: 12px; height: 6px; background: #ffb6b9; border-radius: 50%; opacity: 0.6; }
+
+        /* 基础人偶 - 身体/四肢 */
+        .body-torso {
+            position: absolute;
+            width: 70px;
+            height: 60px;
+            background: var(--skin-color);
+            border-radius: 30px;
+            top: 130px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+        }
+        .body-legs {
+            position: absolute;
+            width: 60px;
+            height: 50px;
+            top: 185px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            justify-content: space-between;
+            z-index: 4;
+        }
+        .leg { width: 25px; height: 50px; background: var(--skin-color); border-radius: 0 0 15px 15px; }
+
+        /* ============ 服装图层 ============ */
+        .outfit {
+            position: absolute;
+            top: 130px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 8;
+            transition: all 0.3s ease;
+        }
+
+        /* 短裙 */
+        .outfit-short-skirt { width: 80px; height: 50px; background: var(--outfit-color); clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); }
+        /* 长裙 */
+        .outfit-long-skirt { width: 85px; height: 90px; background: var(--outfit-color); clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%); }
+        /* 吊带 (短裙加带子) */
+        .outfit-suspender { width: 80px; height: 50px; background: var(--outfit-color); clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); }
+        .outfit-suspender::before, .outfit-suspender::after {
+            content: ''; position: absolute; width: 6px; height: 50px; background: var(--outfit-color); top: -40px;
+        }
+        .outfit-suspender::before { left: 15px; transform: rotate(10deg); }
+        .outfit-suspender::after { right: 15px; transform: rotate(-10deg); }
+        /* 裤子 */
+        .outfit-pants { width: 75px; height: 70px; background: var(--outfit-color); border-radius: 10px; }
+        .outfit-pants::before {
+            content: ''; position: absolute; width: 26px; height: 45px; background: #fdfdfd; bottom: -20px; left: 10px; border-radius: 0 0 10px 10px;
+        }
+        .outfit-pants::after {
+            content: ''; position: absolute; width: 26px; height: 45px; background: #fdfdfd; bottom: -20px; right: 10px; border-radius: 0 0 10px 10px;
+        }
+        /* 外套 */
+        .outfit-coat { width: 90px; height: 80px; background: var(--outfit-color); border-radius: 20px; border: 4px solid var(--outfit-detail-color); }
+
+        /* ============ 发型图层 ============ */
+        .hair {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            transition: all 0.3s ease;
+        }
+
+        /* 短发 */
+        .hair-short { width: 120px; height: 70px; background: var(--hair-color); border-radius: 60px 60px 0 0; }
+        /* 长直发 */
+        .hair-long-straight { width: 130px; height: 200px; background: var(--hair-color); border-radius: 65px 65px 20px 20px; z-index: 2;}
+        /* 长马尾 */
+        .hair-long-ponytail { width: 120px; height: 70px; background: var(--hair-color); border-radius: 60px 60px 0 0; }
+        .hair-long-ponytail::after {
+            content: ''; position: absolute; width: 30px; height: 150px; background: var(--hair-color); border-radius: 15px; top: 40px; right: -10px; transform: rotate(15deg);
+        }
+        /* 短马尾 */
+        .hair-short-ponytail { width: 120px; height: 70px; background: var(--hair-color); border-radius: 60px 60px 0 0; }
+        .hair-short-ponytail::after {
+            content: ''; position: absolute; width: 20px; height: 60px; background: var(--hair-color); border-radius: 10px; top: 40px; right: 0; transform: rotate(20deg);
+        }
+        /* 波浪卷 */
+        .hair-wavy { width: 140px; height: 120px; background: var(--hair-color); border-radius: 70px 70px 30px 30px; }
+        .hair-wavy::before, .hair-wavy::after {
+            content: ''; position: absolute; width: 40px; height: 40px; background: var(--hair-color); border-radius: 50%;
+        }
+        .hair-wavy::before { top: 60px; left: -10px; box-shadow: 0 30px 0 var(--hair-color), 0 60px 0 var(--hair-color); }
+        .hair-wavy::after { top: 60px; right: -10px; box-shadow: 0 30px 0 var(--hair-color), 0 60px 0 var(--hair-color); }
+        /* 长双马尾 */
+        .hair-long-twintails { width: 120px; height: 80px; background: var(--hair-color); border-radius: 60px 60px 20px 20px; }
+        .hair-long-twintails::before, .hair-long-twintails::after {
+            content: ''; position: absolute; width: 25px; height: 160px; background: var(--hair-color); border-radius: 12px; top: 40px;
+        }
+        .hair-long-twintails::before { left: -15px; transform: rotate(-10deg); }
+        .hair-long-twintails::after { right: -15px; transform: rotate(10deg); }
+
+        /* ============ 配饰图层 ============ */
+        .accessory {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            transition: all 0.3s ease;
+        }
+
+        /* 长筒帽 */
+        .hat-top-hat { width: 70px; height: 80px; background: var(--hat-color); top: -30px; border-radius: 5px; }
+        .hat-top-hat::after { content: ''; position: absolute; width: 100px; height: 15px; background: var(--hat-color); bottom: 0; left: -15px; border-radius: 10px; }
+        /* 草帽 */
+        .hat-straw { width: 60px; height: 40px; background: var(--hat-color); top: -10px; border-radius: 30px 30px 0 0; }
+        .hat-straw::after { content: ''; position: absolute; width: 140px; height: 20px; background: var(--hat-color); bottom: -10px; left: -40px; border-radius: 50%; }
+        .hat-straw::before { content: ''; position: absolute; width: 100%; height: 5px; background: #e74c3c; top: 15px; } /* 红色缎带 */
+        /* 艺术帽（贝雷帽/画家帽） */
+        .hat-beret { width: 90px; height: 40px; background: var(--hat-color); top: -10px; border-radius: 45px 45px 10px 10px; transform: rotate(-10deg); }
+        .hat-beret::after { content: ''; position: absolute; width: 15px; height: 15px; background: var(--hat-color); top: -10px; left: 40px; border-radius: 50%; }
+
+        /* 隐藏类 */
+        .hidden { display: none !important; }
+
+        /* 控制面板 */
+        .controls {
+            width: 350px;
+            padding: 20px 30px;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .section-title { font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #555; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+        
+        .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+        .btn-group button {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            background: #f9f9f9;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .btn-group button:hover { background: #f0f0f0; }
+        .btn-group button.active { background: #ff9a9e; color: white; border-color: #ff9a9e; }
+
+        .color-picker-group { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .color-picker-group label { font-size: 14px; }
+        .color-picker-group input[type="color"] {
+            border: none; width: 40px; height: 30px; border-radius: 5px; cursor: pointer; background: none;
+        }
+
+        .export-btn {
+            margin-top: 15px;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .export-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(118, 75, 162, 0.3); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- 左侧画布区 -->
+    <div class="canvas-area">
+        <div id="avatar-container">
+            <!-- 身体基础 -->
+            <div class="body-legs">
+                <div class="leg"></div>
+                <div class="leg"></div>
+            </div>
+            <div class="body-torso"></div>
+            <div class="body-head">
+                <div class="eyes">
+                    <div class="eye"></div>
+                    <div class="eye"></div>
+                </div>
+                <div class="blush">
+                    <div></div>
+                    <div></div>
+                </div>
+            </div>
+            
+            <!-- 换装图层 -->
+            <div id="outfit" class="outfit outfit-short-skirt"></div>
+            
+            <!-- 发型图层 -->
+            <div id="hair" class="hair hair-short"></div>
+            
+            <!-- 配饰图层 -->
+            <div id="accessory" class="accessory hidden"></div>
+        </div>
+    </div>
+
+    <!-- 右侧控制区 -->
+    <div class="controls">
+        <!-- 服装选择 -->
+        <div>
+            <div class="section-title">1. 服装款式</div>
+            <div class="btn-group" id="outfit-controls">
+                <button data-style="outfit-short-skirt" class="active">短裙</button>
+                <button data-style="outfit-long-skirt">长裙</button>
+                <button data-style="outfit-suspender">吊带</button>
+                <button data-style="outfit-pants">裤子</button>
+                <button data-style="outfit-coat">外套</button>
+            </div>
+        </div>
+
+        <!-- 发型选择 -->
+        <div>
+            <div class="section-title">2. 发型款式</div>
+            <div class="btn-group" id="hair-controls">
+                <button data-style="hair-short" class="active">短发</button>
+                <button data-style="hair-long-straight">长直发</button>
+                <button data-style="hair-long-ponytail">长马尾</button>
+                <button data-style="hair-short-ponytail">短马尾</button>
+                <button data-style="hair-wavy">波浪卷</button>
+                <button data-style="hair-long-twintails">长双马尾</button>
+            </div>
+        </div>
+
+        <!-- 配饰选择 -->
+        <div>
+            <div class="section-title">3. 配饰帽子</div>
+            <div class="btn-group" id="accessory-controls">
+                <button data-style="hidden" class="active">无</button>
+                <button data-style="hat-top-hat">长筒帽</button>
+                <button data-style="hat-straw">草帽</button>
+                <button data-style="hat-beret">艺术帽</button>
+            </div>
+        </div>
+
+        <!-- 颜色调整 -->
+        <div>
+            <div class="section-title">4. 局部颜色调整</div>
+            <div class="color-picker-group">
+                <label for="outfit-color">服装颜色</label>
+                <input type="color" id="outfit-color" value="#ff9a9e">
+            </div>
+            <div class="color-picker-group">
+                <label for="hair-color">头发颜色</label>
+                <input type="color" id="hair-color" value="#f7d060">
+            </div>
+            <div class="color-picker-group">
+                <label for="hat-color">帽子颜色</label>
+                <input type="color" id="hat-color" value="#a8e6cf">
+            </div>
+        </div>
+
+        <!-- 导出按钮 -->
+        <button class="export-btn" id="export-btn">📸 保存并导出图片</button>
+    </div>
+</div>
+
+<script>
+    // 获取DOM元素
+    const outfitEl = document.getElementById('outfit');
+    const hairEl = document.getElementById('hair');
+    const accessoryEl = document.getElementById('accessory');
+    
+    // 服装控制
+    document.getElementById('outfit-controls').addEventListener('click', (e) => {
+        if (e.target.tagName === 'BUTTON') {
+            updateActiveBtn(e.currentTarget, e.target);
+            outfitEl.className = 'outfit ' + e.target.dataset.style;
+        }
+    });
+
+    // 发型控制
+    document.getElementById('hair-controls').addEventListener('click', (e) => {
+        if (e.target.tagName === 'BUTTON') {
+            updateActiveBtn(e.currentTarget, e.target);
+            hairEl.className = 'hair ' + e.target.dataset.style;
+        }
+    });
+
+    // 配饰控制
+    document.getElementById('accessory-controls').addEventListener('click', (e) => {
+        if (e.target.tagName === 'BUTTON') {
+            updateActiveBtn(e.currentTarget, e.target);
+            if(e.target.dataset.style === 'hidden') {
+                accessoryEl.className = 'accessory hidden';
+            } else {
+                accessoryEl.className = 'accessory ' + e.target.dataset.style;
+            }
+        }
+    });
+
+    // 辅助函数：更新按钮激活状态
+    function updateActiveBtn(container, targetBtn) {
+        container.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+        targetBtn.classList.add('active');
+    }
+
+    // 颜色调整
+    document.getElementById('outfit-color').addEventListener('input', (e) => {
+        document.documentElement.style.setProperty('--outfit-color', e.target.value);
+    });
+    document.getElementById('hair-color').addEventListener('input', (e) => {
+        document.documentElement.style.setProperty('--hair-color', e.target.value);
+    });
+    document.getElementById('hat-color').addEventListener('input', (e) => {
+        document.documentElement.style.setProperty('--hat-color', e.target.value);
+    });
+
+    // 导出为图片功能
+    document.getElementById('export-btn').addEventListener('click', function() {
+        const avatarContainer = document.getElementById('avatar-container');
+        
+        // 使用 html2canvas 将 DOM 转换成 canvas
+        html2canvas(avatarContainer, {
+            backgroundColor: '#fdfdfd', // 确保背景色不为透明
+            scale: 2, // 提高导出图片的清晰度
+            useCORS: true
+        }).then(canvas => {
+            // 创建一个下载链接
+            const link = document.createElement('a');
+            link.download = '我的Q版人偶.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            
+            // 提供用户反馈
+            const btn = document.getElementById('export-btn');
+            const originalText = btn.innerText;
+            btn.innerText = '✅ 导出成功！';
+            setTimeout(() => {
+                btn.innerText = originalText;
+            }, 2000);
+        }).catch(err => {
+            console.error('导出失败:', err);
+            alert('导出图片失败，请确保在服务器环境下运行或检查浏览器权限。');
+        });
+    });
+</script>
+
+</body>
+</html>
